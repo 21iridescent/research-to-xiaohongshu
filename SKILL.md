@@ -1,141 +1,181 @@
 ---
 name: research-to-xiaohongshu
-description: >-
-  将一手技术材料（X 推文、项目主页、论文/技术报告、GitHub 源码、评测榜单或行业多源专题）制作成小红书高密度编辑部图文卡片（3:4 竖版 1170×1560 PNG）与去 AI 味配套文案。
-  覆盖一手溯源台账（research_report.md）、4 套按题材匹配的编辑部视觉体系、SVG 数据图/表格/原图实证排版、3× 渲染溢出巡检，以及严格校验小红书 20 字加权标题与 1000 字正文上限的发布物料。
-  当用户发来推文、论文、源码仓库、长文报告、基准榜单或专题思路，并要求做小红书图文卡片或深度拆解材料时使用。
+description: 把论文、技术报告、GitHub 源码、X 推文或行业专题整理成小红书 3:4 图文卡片（1170×1560 PNG）和配套文案。当用户发来技术资料或研究主题并希望做成小红书图文时使用。
 version: 1.0.0
 author: 21iridescent
 license: MIT
 ---
 
-# /research-to-xiaohongshu — 深度研究转小红书编辑部图文
+# /research-to-xiaohongshu — 技术研究转小红书图文
 
-把一手技术研究、源码拆解、评测实验或行业专题，做成可溯源、高信息密度、去模板化的小红书图文卡片（3:4 竖版，1170×1560 PNG）与自然克制的配套文案。
+把一手技术资料（论文、开源代码、技术博客、推文或专题调研）整理成信息量充足、带真实数据图表的小红书图文卡片（3:4 竖版，`1170×1560`）与配套文案。
 
 ## 用法
 
 ```text
-/research-to-xiaohongshu <输入源或选题> [--pages <页数>] [--style zine|monograph|darkroom|film] [--slug <目录名>]
+/research-to-xiaohongshu <资料链接或主题> [--pages <页数>] [--style zine|monograph|darkroom|film] [--slug <目录名>]
 ```
 
-- `<输入源或选题>`：X/Twitter 推文链接、项目主页/技术博客、论文 PDF/arXiv、GitHub 仓库/本地代码、长文报告或行业研究命题（支持多源组合）。
-- `--pages`：可选，目标页数。默认单篇论文/源码/基准 **10–13 页**，多公司/多论文全景专题 **13–17 页**（严格 ≤ 18 页小红书上限）。
-- `--style`：可选，视觉体系（`zine` / `monograph` / `darkroom` / `film`）；省略时按题材自动匹配。
-- `--slug`：可选，输出目录前缀，最终输出至 `{slug}-xiaohongshu/`（英文短横线命名，如 `codex-memories-xiaohongshu/`）。
+- `<资料链接或主题>`：X 推文、博客/项目主页、论文 PDF/arXiv、GitHub 仓库、本地文件或研究主题。
+- `--pages`：可选。单篇拆解通常 **10–13 页**，多项目/多论文盘点 **13–17 页**（小红书最多 18 张图）。
+- `--style`：可选，指定排版风格（见下文 Step 2），不填则按题材自动选。
+- `--slug`：可选，输出目录前缀，结果保存在 `{slug}-xiaohongshu/`。
 
 ---
 
 ## 执行流程
 
-按顺序完成 6 个阶段；每阶段满足**完成标准**后再进入下一阶段。后文 `<SKILL_DIR>` 指本 `SKILL.md` 文件所在的目录，调用脚本时一律基于 `<SKILL_DIR>` 解析绝对路径，不假设当前工作目录。
+### Step 1：查清一手资料，先写 `research_report.md`
 
-### Step 1：一手溯源与研究台账（`research_report.md`）
+不要只看二手转述或摘要。顺着链接找到最原始的材料（原推文、论文正文与附录表格、榜单页面的数据文件、GitHub 仓库里的具体代码文件和 commit 记录）。
 
-**先读参考**：[`references/research-ledger.md`](./references/research-ledger.md)（一手信源优先级、台账字段、实景素材采集规范）。
-
-1. **穿透二手转述，直抵一手信源**：沿链接追到原始 X 推文、官方博客/交互榜单源码（如 `data.js`）、论文原文/附录、GitHub 仓库（锁定 Commit SHA 与精确文件路径/行号）或官网实拍。
-2. **建立事实与数据台账**：创建 `{slug}-xiaohongshu/`，写入 `research_report.md` 作为全套物料的**唯一事实来源（SSOT）**，完整沉淀：
-   - 一手链接、发布时间、作者/机构与版本或 Commit 基线；
-   - 完整量化对比表、指标口径、公式定义、对照组/消融数据与统计边界（如置信区间、样本量、成本牌价）；
-   - 反常识发现、失败案例/原始日志摘录、防作弊机制与作者披露的局限性。
-3. **采集一手实证视觉素材**（题材具备强视觉证据时执行）：将原推截图、实验演示/游戏实景帧、官网实拍或官方架构图保存到 `{slug}-xiaohongshu/` 或 `{slug}-xiaohongshu/assets/`，并核验图片清晰无残缺。
-
-**完成标准**：`{slug}-xiaohongshu/research_report.md` 已落盘，所有核心结论、数字、引文、代码路径均有一手出处，且待嵌入的本地图片文件均存在且可读。
+新建 `{slug}-xiaohongshu/` 目录，先把核实过的内容整理成 `research_report.md`，后面做图和写文案都以这份笔记为准：
+- **原始出处**：链接、作者/机构、日期（看源码时记下 commit SHA 和文件路径）；
+- **核心数据与实验条件**：完整对比表格、测试硬件/参数、计分方式、对照组和消融实验结果；
+- **有意思的细节与局限**：反常识的发现、翻车案例或原始日志片段、防作弊设计，以及作者自己提到的局限条件（比如只算了 API 牌价没算显卡租费）。
+- **原图素材（按需）**：如果原推截图、实验回放画面、官网实拍或原理解析图很有说服力，存到 `{slug}-xiaohongshu/assets/`，后面直接排进卡片。
 
 ---
 
-### Step 2：选题切角、叙事弧线与分镜规划
+### Step 2：定标题、选风格、排每页大纲
 
-1. **锁定核心命题与主标题**：提炼全篇唯一主线，使**封面主标题**与**小红书默认发布标题**对齐核心钩子；用验证脚本预先校验默认标题的小红书加权字数严格 `≤ 20.0`：
+1. **定主标题**：想一个直接点出核心发现或反差的标题。封面大标题和小红书发布标题意思保持一致；发布标题受小红书限制不能超 **20 个字**（英文、数字、半角符号算 0.5 字，中文和全角标点算 1 字），可以先用脚本算一下：
    ```bash
-   python3 "<SKILL_DIR>/scripts/validate_deck.py" --title "候选标题"
+   python3 "<本SKILL所在目录>/scripts/check.py" --title "候选标题"
    ```
-2. **切分 2–3 个叙事模块（Part A / B / C 或 I / II / III）**，用于封面路线图与顶栏导览：
-   - 基准/实验类：`成绩单与现场` → `评测口径与核心机制` → `翻车取证/防作弊/工程复现`
-   - 源码/报告类：`核心判断与架构变化` → `关键工程管线` → `闭环治理与抄作业铁律`
-   - 行业全景类：`宏观反差与实拍` → `底层分层/商业物种` → `数据验证与行动坐标`
-3. **选定视觉体系**（未通过 `--style` 指定时，按 [`references/visual-systems.md`](./references/visual-systems.md) 第一节选型表匹配 `zine` / `monograph` / `darkroom` / `film`）。
-4. **编排逐页分镜**：
-   - **P01 封面**：主标题 + 1 个视觉锚点（头图数据图 / 架构对比图 / 全出血实景对比图 / 问答式目录）+ 3 格核心 KPI 条 + Part 路线图。
-   - **P02 现场/定调页**：放原推截图+大白话翻译，或交代核心问题与基准对照框架。
-   - **P03–P(N-1) 实证展开页**：每页聚焦 1 个明确论断（立场句或 `痛点问句？工程解法`）；**相邻两页切换视觉形态**（SVG 数据图 / 架构流程 SVG / Booktabs 数据表 / 双栏对照 / 实景截图 / 时间轴日志），保持版面呼吸与节奏变化。
-   - **PN 收尾页**：提炼 5–6 条可直接照抄的工程铁律或 Quickstart，并列出一手开源地址与复现入口（页脚标 `END`）。
-
-**完成标准**：已确定页数、视觉体系、封面/发布主标题（权重 `≤ 20.0`），以及每一页的 Part 归属、论断标题、主视觉类型与引用的台账数据项。
+2. **选排版风格**（详细配色和 CSS 见 [`references/styles.md`](./references/styles.md)）：
+   - `zine`（数据简报风）：适合跑分榜单、硬件/推理实测、多公司盘点；
+   - `monograph`（技术白皮书风）：适合开源项目源码拆解、长篇技术报告；
+   - `darkroom`（深色杂志风）：适合实景/游戏截图多、有现场故事冲突的实验；
+   - `film`（胶片随笔风）：适合偏观点讨论、长文读后感。
+3. **排每页内容**：
+   - **第 1 页（封面）**：大标题 + 一张最核心的对比图（或清晰的分节目录）+ 3 个关键数字 + 内容分段导览；
+   - **中间页**：一页只讲透一件事，标题直接写结论（如“关门跑 8 小时：闭源和开源拉出明显分界”）或“具体痛点？解决办法”。前后相连的两页尽量换不同的版式（图表、表格、流程图、双栏对比、截图/日志交替出现），避免每页长得一模一样；
+   - **最后一页**：总结 5–6 条能直接拿去用的经验或上手命令，附上原项目/论文地址。
 
 ---
 
-### Step 3：生成编辑部图文 H5（`cover.html`）
+### Step 3：写 `cover.html`
 
-**先读参考**：[`references/visual-systems.md`](./references/visual-systems.md)（4 套视觉体系的完整色板、字阶、组件骨架、SVG 数据图与排版规范）。
+先读 [`references/styles.md`](./references/styles.md)，复制对应风格的 CSS 骨架编写 `{slug}-xiaohongshu/cover.html`。
 
-编写 `{slug}-xiaohongshu/cover.html`，严守跨风格硬约束：
-- **画布与排版**：每页固定 `.page { width: 390px; height: 520px; overflow: hidden; display: flex; flex-direction: column; }`；全局 `font-variant-numeric: tabular-nums`；加载对应 Google Fonts（`Noto Sans SC` / `Noto Serif SC` + `Inter` + `JetBrains Mono`）并配系统字体回退。
-- **事实零漂移**：卡片上每一个数字、模型名、代码路径、公式与引文必须与 `research_report.md` 完全一致，P01 封面 `<h1>` 文本与 `xiaohongshu_copy.md` 的「封面主标题」一致。
-- **数学精确的 SVG 图表**：所有柱状图、散点前沿图、折线图、误差棒均按真实数据比例换算坐标，标明基线/参考线与直接数据标签，提前用引导线错开密集标签。
-- **移动端可读性与页脚导引**：每页内容区用 `flex: 1; min-height: 0;` 自适应，主视觉与底栏留出呼吸间距；页脚左侧写精确数据源/代码出处，右侧写下页悬念导引（`XX 下页看点 →`）。
-- **单页预览脚本**：在 `</body>` 前保留 `?p=N` 单页切换脚本。
-
-**完成标准**：`{slug}-xiaohongshu/cover.html` 包含全部 `N` 页 `.page`，所有本地图片 `src` 相对路径有效，所有数据可回溯至 `research_report.md`。
+排版时的几个实用细节：
+- 每页固定 `.page { width: 390px; height: 520px; overflow: hidden; display: flex; flex-direction: column; }`，3 倍缩放后正好是 `1170×1560`；
+- 图表用内联 `<svg>` 按真实数值比例画（柱高、折线位置跟 `research_report.md` 里的数据对上），关键数字直接标在柱顶或折线旁；散点比较密时用细线把文字引开，别叠在一起；
+- 数字加单位（如 `1,115 tok/s`、`90.5%`）可以用 `<span class="nw">`（`white-space: nowrap`）包一下，防止在窄屏上把数字和单位拆成两行；
+- 页脚左边写数据或代码出处，右边写下一页看点（如 `看 14 家具体账单 →`），方便读者顺着往后翻。
 
 ---
 
-### Step 4：3× 高清渲染 + DOM/Flex/SVG 溢出审计 + 逐页视觉巡检
+### Step 4：3× 高清截图并检查版面
 
-优先使用自包含 CLI 脚本完成渲染与排版审计；若本地未装 Node `playwright` 包，则回退到 Playwright MCP：
+在输出目录临时起一个本地静态服务（选空闲端口，如 `7911`），用 Playwright 按 `390×520` 视口、`deviceScaleFactor: 3` 逐页截图保存为 `xiaohongshu_page_1.png` … `xiaohongshu_page_N.png`：
 
-- **方式 A（推荐，全平台通用 CLI）**：
-  ```bash
-  node "<SKILL_DIR>/scripts/render_cards.mjs" "{ABSOLUTE_OUTPUT_DIR}"
-  ```
-  脚本内置零配置静态服务（自动绑定 `127.0.0.1` 空闲端口，渲染结束自动关停），在 `390×520 @3x` 下导出 `1170×1560` PNG，并逐页审计整页溢出、`.visual / .body-col` Flexbox 内部挤压碰撞、底栏裁切、断图及 SVG 文本越界/重叠。
-- **方式 B（Playwright MCP 回退）**：
-  在空闲端口以守护任务启动 `python3 -m http.server <PORT> --directory "{ABSOLUTE_OUTPUT_DIR}"`，用 Playwright MCP 导航到将绝对目录经 `encodeURIComponent` 编码后的 `http://127.0.0.1:<PORT>/cover.html?out=<ENCODED_DIR>`，调用 `browser_run_code_unsafe` 运行 [`scripts/render_audit_snippet.js`](./scripts/render_audit_snippet.js)，截图完成后关闭该守护服务任务。
+```javascript
+async (page) => {
+  const browser = page.context().browser();
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 520 },
+    deviceScaleFactor: 3,
+  });
+  const p = await ctx.newPage();
+  await p.goto('http://127.0.0.1:7911/cover.html', { waitUntil: 'networkidle' });
+  await p.evaluate(() => document.fonts ? document.fonts.ready : Promise.resolve());
+  await p.waitForTimeout(250);
 
-**强制逐页视觉巡检**：查看生成的 PNG（15 页及以内全部逐张过目；更长时至少全检封面、所有图表/表格/实景页、收尾页及所有触发 `NEEDS_FIX` / `WARN_SVG` 的页面），排查底栏挤压、散点标注重叠、中英混排孤字换行与图片裁切。发现任何瑕疵立即修改 `cover.html` 并重渲，直至审计报告为 `OK` 且视觉无缺陷。
+  const count = await p.evaluate(() => document.querySelectorAll('.page').length);
+  const issues = [];
+  const outDir = '{ABSOLUTE_OUTPUT_DIR}';
 
-**完成标准**：全部 `N` 张 `xiaohongshu_page_*.png` 分辨率均为 `1170×1560`，审计状态 `OK`（0 溢出、0 内部碰撞、0 断图、0 SVG 标注重叠），人工视觉巡检通过。
-
----
-
-### Step 5：撰写小红书文案与自然语感润色（`xiaohongshu_copy.md`）
-
-**先读参考**：[`references/copywriting-guide.md`](./references/copywriting-guide.md)（标题切角公式、正文四步叙事弧、标准 Markdown 结构与自然语感守则）。若当前环境同时安装了 `humanizer-zh` skill，一并读取其编辑约束作为终审标准。
-
-按规范写入 `{slug}-xiaohongshu/xiaohongshu_copy.md`：
-1. **标题区**：提供**封面主标题**（与 `cover.html` P01 `<h1>` 一致）、**默认发布标题**（严格 `≤ 20.0` 加权字数）及 **4–6 条不同切角的备选标题**（每条附脚本核验后的精确权重与切角说明）。
-2. **正文区**：4–6 段连贯自然段（纯段落叙述），开场直给反常识事实或具体现场，中段按“实验口径 → 核心量化结果与反转 → 现场案例或机制细节 → 边界判断与翻图导引”展开。
-3. **标签区**：6–8 个高相关精准标签（如 `#AIAgent #大模型评测 #AI工程 #开源项目`）。
-4. **自然语感润色与事实回校**：用平实利落的工程师口吻直述事实与因果，逐项回校 `research_report.md` 中的数字、限定条件与归因边界，确保**正文 + 换行 + 标签总字符数严格 `≤ 1,000` 字**。
-
-**完成标准**：`xiaohongshu_copy.md` 落盘，完成语感润色与事实核对。
-
----
-
-### Step 6：自动化终检与交付
-
-运行确定性校验脚本，必须全部项 **PASS（退出码 0）**：
-
-```bash
-python3 "<SKILL_DIR>/scripts/validate_deck.py" "{ABSOLUTE_OUTPUT_DIR}"
+  for (let i = 0; i < count; i++) {
+    const info = await p.evaluate((idx) => {
+      document.querySelectorAll('.page').forEach((el, j) => {
+        el.style.display = j === idx ? 'flex' : 'none';
+        el.style.marginTop = '0';
+      });
+      const cur = document.querySelectorAll('.page')[idx];
+      document.body.style.background = getComputedStyle(cur).backgroundColor;
+      window.scrollTo(0, 0);
+      const flex = cur.querySelector('.visual, .body-col');
+      return {
+        pageOverflow: cur.scrollHeight - cur.clientHeight,
+        flexOverflow: flex ? flex.scrollHeight - flex.clientHeight : 0,
+        brokenImgs: Array.from(cur.querySelectorAll('img'))
+          .filter((im) => !im.complete || im.naturalWidth === 0)
+          .map((im) => im.getAttribute('src')),
+      };
+    }, i);
+    if (info.pageOverflow > 1 || info.flexOverflow > 1.5 || info.brokenImgs.length) {
+      issues.push({ page: i + 1, ...info });
+    }
+    await p.waitForTimeout(150);
+    await p.screenshot({
+      path: `${outDir}/xiaohongshu_page_${i + 1}.png`,
+      clip: { x: 0, y: 0, width: 390, height: 520 },
+    });
+  }
+  await ctx.close();
+  return { captured: count, issues };
+}
 ```
 
-校验覆盖：`research_report.md` 存在性、`cover.html` 页数与 PNG 数量一致、本地图片无断链、每张 PNG 尺寸为 `1170×1560`、封面主标题与 `cover.html` 封面 `<h1>` 一致、全部发布标题加权字数 `≤ 20.0` 且标注权重精确匹配、正文+标签总字数 `≤ 1,000`、无残留草稿标记。
-
-校验全绿后向用户交付：输出目录路径、视觉体系与总页数、默认发布标题（含实测权重）、正文总字数，以及逐页内容速览。
+截完后关掉本地静态服务，**自己打开生成的 PNG 图片逐张看一眼**：重点看底栏有没有被挤出画布、SVG 文字有没有重叠、图片裁切位置合不合适。有问题就调一下 `cover.html` 重新截。
 
 ---
 
-## 输出目录结构
+### Step 5：写小红书文案 `xiaohongshu_copy.md` 并跑检查脚本
+
+写入 `{slug}-xiaohongshu/xiaohongshu_copy.md`，格式如下：
+
+```markdown
+# 小红书文案 · {主题}
+
+---
+
+**封面主标题**
+{与第 1 张封面图一致的标题}
+
+**默认发布标题**
+{不超过 20 字权重的标题}
+
+**备选标题**
+1. {备选 1}（{字数权重}，{切入角度}）
+2. {备选 2}（{字数权重}，{切入角度}）
+3. {备选 3}（{字数权重}，{切入角度}）
+4. {备选 4}（{字数权重}，{切入角度}）
+
+---
+
+{正文：4–6 个连贯自然段，不用列 bullet point}
+
+---
+
+#{标签1} #{标签2} #{标签3} #{标签4} #{标签5} #{标签6}
+```
+
+**文案写作要点**：
+- 像平时跟同行聊技术发现一样自然写：第一段直接说最反常识的地方和资料出处；中间把怎么测的、核心数字和具体例子讲清楚；最后点一句“完整数据和代码地址都在 N 张图里”。
+- 少用空话和夸张词（不写“宝藏”“绝了”“吹爆”“标志着新时代”“这不仅是 X 更是 Y”）；如果当前环境装了 `humanizer-zh` skill，可以顺手按它的规则润色一遍。
+- 保留原文的前提和限定条件，不把局部测试结论夸大成普遍规律。
+- **字数硬限制**：小红书正文连同换行和最后的 `#标签` 一共不能超过 **1,000 字**（一般写到 880–990 字最合适）。
+
+最后跑一遍检查脚本，确认标题字数、正文字数和图片尺寸全部合格：
+
+```bash
+python3 "<本SKILL所在目录>/scripts/check.py" "{ABSOLUTE_OUTPUT_DIR}"
+```
+
+---
+
+## 输出文件
 
 ```text
 {slug}-xiaohongshu/
-├── research_report.md       # 一手研究拆解台账（唯一事实来源）
-├── cover.html               # 390×520 编辑部图文 H5 源文件（含 ?p=N 单页预览）
-├── assets/                  # 可选：原推截图、实景帧、官网实拍、官方原理图
-├── xiaohongshu_page_1.png   # 1170×1560 高清渲染图（封面）
+├── research_report.md       # 一手资料整理笔记
+├── cover.html               # 图文卡片 HTML 源文件
+├── assets/                  # 可选：原推截图、实景截图等本地素材
+├── xiaohongshu_page_1.png   # 1170×1560 封面图
 ├── ...
-├── xiaohongshu_page_N.png   # 1170×1560 高清渲染图（收尾）
-└── xiaohongshu_copy.md      # 标题方案 + 自然语感正文（≤1000字）+ 标签
+├── xiaohongshu_page_N.png   # 1170×1560 内容图
+└── xiaohongshu_copy.md      # 标题备选 + 正文 + 标签
 ```
