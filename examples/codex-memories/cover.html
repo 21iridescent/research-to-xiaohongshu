@@ -1,0 +1,1679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=390, initial-scale=1.0">
+<title>基模变强之后：记忆的 Harness 越来越简单</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #FCFCFA;
+  --surface: #F4F3EE;
+  --surface-alt: #F9F8F4;
+  --ink: #18181B;
+  --body: #2C2C28;
+  --muted: #6A6A61;
+  --faint: #8C8C82;
+  --rule: #E3E2DA;
+  --rule-strong: #C9C7BC;
+  /* Part A: Cobalt Blue (Architecture & V1->V2 Shift) */
+  --blue: #1D56C4;
+  --blue-soft: #EBF2FC;
+  --blue-bg: #F3F7FD;
+  /* Part B: Deep Teal (Write Pipeline & Systems Engineering) */
+  --teal: #0F6B5C;
+  --teal-soft: #EBF5F2;
+  --teal-bg: #F3F8F6;
+  /* Part C: Vermilion (Closed-Loop Retrieval, Forgetting & Security) */
+  --red: #C93B2B;
+  --red-soft: #FCEEEB;
+  --red-bg: #FBF4F3;
+  /* Supporting accents */
+  --orange: #D95F14;
+  --orange-soft: #FDF2EA;
+  --amber: #B4690E;
+  --amber-soft: #FBF4E4;
+  --slate: #4B5563;
+  --font-sans: 'Inter', 'Noto Sans SC', -apple-system, 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', Menlo, ui-monospace, monospace;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+::-webkit-scrollbar { display: none; }
+.nw { white-space: nowrap; }
+.mono { font-family: var(--font-mono); }
+
+body {
+  width: 390px;
+  background: #232320;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-variant-numeric: tabular-nums;
+}
+
+.page {
+  width: 390px;
+  height: 520px;
+  background: var(--paper);
+  padding: 13px 17px 11px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.page + .page { margin-top: 12px; }
+
+/* Running Top Navigation */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 7px;
+  flex-shrink: 0;
+}
+
+.sec-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 8.6px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+.sec-tag::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+.sec-tag.a { color: var(--blue); }
+.sec-tag.a::before { background: var(--blue); }
+.sec-tag.b { color: var(--teal); }
+.sec-tag.b::before { background: var(--teal); }
+.sec-tag.c { color: var(--red); }
+.sec-tag.c::before { background: var(--red); }
+
+.page-num {
+  font-family: var(--font-mono);
+  font-size: 8.4px;
+  font-weight: 500;
+  color: var(--faint);
+  letter-spacing: 0.03em;
+}
+
+h1.page-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.24;
+  letter-spacing: -0.024em;
+  color: #111111;
+  margin-bottom: 5.5px;
+  flex-shrink: 0;
+}
+h1.page-title .q { color: #57574E; font-weight: 700; }
+
+p.prose {
+  font-size: 8.9px;
+  line-height: 1.48;
+  color: var(--body);
+  margin-bottom: 7px;
+  flex-shrink: 0;
+}
+p.prose.tight {
+  font-size: 8.65px;
+  line-height: 1.45;
+  margin-bottom: 6.5px;
+}
+p.prose strong { font-weight: 700; color: var(--ink); }
+p.prose code, .inline-code {
+  font-family: var(--font-mono);
+  font-size: 7.45px;
+  background: var(--surface);
+  padding: 0.5px 3px;
+  border-radius: 2px;
+  color: var(--ink);
+}
+
+.visual {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Editorial Callout */
+.apply-box {
+  padding: 6.5px 8.5px;
+  margin-top: auto;
+  margin-bottom: 5.5px;
+  font-size: 7.95px;
+  line-height: 1.45;
+  color: var(--body);
+  border-radius: 0 3px 3px 0;
+  flex-shrink: 0;
+}
+.apply-box.a { background: var(--blue-bg); border-left: 3px solid var(--blue); }
+.apply-box.b { background: var(--teal-bg); border-left: 3px solid var(--teal); }
+.apply-box.c { background: var(--red-bg); border-left: 3px solid var(--red); }
+.apply-box .apply-label { font-weight: 700; margin-right: 3px; }
+.apply-box.a .apply-label { color: var(--blue); }
+.apply-box.b .apply-label { color: var(--teal); }
+.apply-box.c .apply-label { color: var(--red); }
+.apply-box code {
+  font-family: var(--font-mono);
+  font-size: 7.1px;
+  background: rgba(24,24,27,0.06);
+  padding: 0 2.5px;
+  border-radius: 2px;
+  color: var(--ink);
+}
+
+.source-line {
+  padding-top: 4.5px;
+  border-top: 1px solid #EAE9E1;
+  font-size: 7.0px;
+  line-height: 1.28;
+  color: var(--faint);
+  flex-shrink: 0;
+  letter-spacing: 0.01em;
+}
+
+/* Panels & Shared */
+.card-panel {
+  border: 1px solid var(--rule);
+  border-radius: 3.5px;
+  background: #FFFFFF;
+  padding: 6px 8px;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  gap: 6px;
+}
+.panel-title { font-size: 8.1px; font-weight: 700; color: var(--ink); }
+.panel-sub { font-family: var(--font-mono); font-size: 6.85px; color: var(--muted); white-space: nowrap; }
+
+/* Tables */
+table.ed-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1.4px solid var(--ink);
+  border-bottom: 1.2px solid var(--ink);
+  table-layout: fixed;
+}
+table.ed-table thead th {
+  background: var(--surface);
+  color: #42423B;
+  font-size: 7.25px;
+  font-weight: 700;
+  text-align: left;
+  padding: 4px 4px;
+  border-bottom: 1px solid var(--rule-strong);
+  line-height: 1.24;
+}
+table.ed-table tbody td {
+  font-size: 7.35px;
+  line-height: 1.35;
+  color: var(--body);
+  padding: 3.9px 4px;
+  vertical-align: middle;
+  border-bottom: 1px solid #ECEBE3;
+}
+table.ed-table tbody tr:last-child td { border-bottom: none; }
+table.ed-table tbody tr:nth-child(even) td { background: var(--surface-alt); }
+table.ed-table code {
+  font-family: var(--font-mono);
+  font-size: 6.45px;
+  background: #ECEBE4;
+  padding: 0 2.2px;
+  border-radius: 2px;
+  color: var(--ink);
+}
+
+.badge {
+  display: inline-block;
+  font-size: 6.4px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 2px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.badge.a { background: var(--blue-soft); color: var(--blue); }
+.badge.b { background: var(--teal-soft); color: var(--teal); }
+.badge.c { background: var(--red-soft); color: var(--red); }
+.badge.o { background: var(--orange-soft); color: var(--orange); }
+.badge.g { background: #EDEDEA; color: #52524B; }
+
+svg text { font-family: var(--font-sans); }
+svg text.mono { font-family: var(--font-mono); }
+
+/* ==================== COVER (P01) ==================== */
+.cover-page { padding: 16px 18px 11px; }
+.cover-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+.cover-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--blue);
+  letter-spacing: 0.02em;
+}
+.cover-kicker::before {
+  content: '';
+  display: inline-block;
+  width: 13px;
+  height: 2px;
+  background: var(--blue);
+}
+.cover-date {
+  font-family: var(--font-mono);
+  font-size: 7.8px;
+  color: var(--faint);
+}
+.cover-title {
+  font-size: 24.5px;
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.03em;
+  color: #111111;
+  margin-bottom: 6px;
+}
+.cover-title .hi { color: var(--blue); }
+.cover-lead {
+  font-size: 8.85px;
+  line-height: 1.48;
+  color: #3A3A34;
+  margin-bottom: 8px;
+}
+.cover-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.cover-kpi {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 3.5px;
+  padding: 6px 7px;
+}
+.cover-kpi-val {
+  font-family: var(--font-mono);
+  font-size: 11.8px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.cover-kpi-lbl {
+  font-size: 7.15px;
+  color: var(--muted);
+  margin-top: 2.5px;
+  line-height: 1.28;
+}
+.cover-map {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5.5px;
+  margin-top: auto;
+  margin-bottom: 5.5px;
+}
+.cover-map-item {
+  border-top: 2px solid;
+  background: var(--surface-alt);
+  padding: 5px 6px;
+  border-radius: 0 0 2.5px 2.5px;
+}
+.cover-map-head {
+  font-size: 7.4px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+.cover-map-desc {
+  font-size: 6.8px;
+  color: var(--muted);
+  line-height: 1.34;
+}
+
+/* ==================== CUSTOM COMPONENT HELPERS ==================== */
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6.5px;
+}
+.three-col {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5.5px;
+}
+.mini-card {
+  border: 1px solid var(--rule);
+  border-radius: 3.5px;
+  background: #FFFFFF;
+  padding: 6.5px 7.5px;
+}
+.mini-card.tint-a { background: var(--blue-bg); border-color: #C7DBFA; }
+.mini-card.tint-b { background: var(--teal-bg); border-color: #BDDED7; }
+.mini-card.tint-c { background: var(--red-bg); border-color: #F2CAC4; }
+.mini-card.tint-o { background: var(--orange-soft); border-color: #F2CEB4; }
+.mini-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.mini-title {
+  font-size: 8.05px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.mini-body {
+  font-size: 7.35px;
+  line-height: 1.42;
+  color: var(--body);
+}
+.mini-body code {
+  font-family: var(--font-mono);
+  font-size: 6.55px;
+  background: rgba(24,24,27,0.06);
+  padding: 0 2px;
+  border-radius: 2px;
+  color: var(--ink);
+}
+.mini-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.mini-list li {
+  font-size: 7.3px;
+  line-height: 1.38;
+  color: var(--body);
+  padding-left: 8px;
+  position: relative;
+}
+.mini-list li::before {
+  content: '•';
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-weight: 800;
+  color: var(--muted);
+}
+.mini-list.a li::before { color: var(--blue); }
+.mini-list.b li::before { color: var(--teal); }
+.mini-list.c li::before { color: var(--red); }
+
+.quote-compare {
+  border: 1px solid var(--rule);
+  border-radius: 3.5px;
+  background: #FFFFFF;
+  padding: 6.5px 8px;
+}
+.quote-row {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 5.5px;
+  align-items: baseline;
+  padding: 3.2px 0;
+  border-bottom: 1px dashed #ECEBE3;
+  font-size: 7.45px;
+  line-height: 1.4;
+}
+.quote-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+.code-block {
+  font-family: var(--font-mono);
+  font-size: 6.75px;
+  line-height: 1.46;
+  background: #F4F3EE;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 6px 7.5px;
+  color: #1F2937;
+  white-space: pre-wrap;
+}
+
+.rule-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.rule-card {
+  border: 1px solid var(--rule);
+  border-top: 2.4px solid;
+  border-radius: 0 0 3.5px 3.5px;
+  background: #FFFFFF;
+  padding: 7.5px 8px 6.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rule-num {
+  font-family: var(--font-mono);
+  font-size: 6.85px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.rule-title {
+  font-size: 8.55px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.26;
+}
+.rule-desc {
+  font-size: 7.45px;
+  line-height: 1.44;
+  color: var(--body);
+}
+.rule-desc code {
+  font-family: var(--font-mono);
+  font-size: 6.6px;
+  background: var(--surface);
+  padding: 0 2px;
+  border-radius: 2px;
+}
+.rule-ref {
+  margin-top: auto;
+  padding-top: 3.5px;
+  border-top: 1px dashed #ECEBE3;
+  font-family: var(--font-mono);
+  font-size: 6.15px;
+  color: var(--faint);
+}
+</style>
+</head>
+<body>
+
+<!-- ==================== PAGE 01: COVER ==================== -->
+<section class="page cover-page" id="p1">
+  <div class="cover-top">
+    <div class="cover-kicker">OpenAI Codex 源码拆解 · codex-rs/memories</div>
+    <span class="cover-date">2026.12 · 01 / 12</span>
+  </div>
+  <h1 class="cover-title">基模变强之后：<br><span class="hi">记忆的 Harness</span> 越来越简单</h1>
+  <p class="prose cover-lead">直读 <code>openai/codex</code> 最新记忆源码（<code>2855ee11</code>）：不用向量库、删掉 <code>MEMORY.md</code>，V1→V2 核心提示词狂砍 <strong>90.5%</strong>——外置 Harness 不再替模型“动脑总结”，全面退回薄而确定性的 SQLite 与 Git 边界。</p>
+
+  <!-- Hero Chart: V1 vs V2 Prompt Shrink -->
+  <div class="card-panel" style="padding:7px 8px 6px; margin-bottom:8px;">
+    <div class="panel-head" style="margin-bottom:3.5px;">
+      <span class="panel-title">V1 → V2 核心提示词体量实测（UTF-8 KB）</span>
+      <span class="badge c">88.3 KB → 8.4 KB（−90.5%）</span>
+    </div>
+    <svg width="336" height="176" viewBox="0 0 336 176" style="display:block;">
+      <!-- Horizontal grid: y=144 -> 0 KB, y=18 -> 60 KB => 2.1 px / KB -->
+      <line x1="30" y1="144" x2="326" y2="144" stroke="#C9C7BC" stroke-width="1"/>
+      <line x1="30" y1="112.5" x2="326" y2="112.5" stroke="#EEEDE6" stroke-width="0.9"/>
+      <line x1="30" y1="81" x2="326" y2="81" stroke="#EEEDE6" stroke-width="0.9"/>
+      <line x1="30" y1="49.5" x2="326" y2="49.5" stroke="#EEEDE6" stroke-width="0.9"/>
+      <line x1="30" y1="18" x2="326" y2="18" stroke="#EEEDE6" stroke-width="0.9"/>
+
+      <!-- Y ticks -->
+      <text x="26" y="146.5" class="mono" font-size="6.4" fill="#8C8C82" text-anchor="end">0</text>
+      <text x="26" y="115" class="mono" font-size="6.4" fill="#8C8C82" text-anchor="end">15</text>
+      <text x="26" y="83.5" class="mono" font-size="6.4" fill="#8C8C82" text-anchor="end">30</text>
+      <text x="26" y="52" class="mono" font-size="6.4" fill="#8C8C82" text-anchor="end">45</text>
+      <text x="26" y="20.5" class="mono" font-size="6.4" fill="#8C8C82" text-anchor="end">60</text>
+
+      <!-- Legend neatly placed in open sky on top-right above Read bars -->
+      <rect x="218" y="22" width="104" height="32" rx="3" fill="#F9F8F4" stroke="#E3E2DA" stroke-width="0.8"/>
+      <rect x="225" y="29" width="8" height="6" rx="1" fill="#C4C3BA"/>
+      <text x="236" y="34.2" font-size="6.5" font-weight="600" fill="#52524B">V1 模板（旧版）</text>
+      <rect x="225" y="42" width="8" height="6" rx="1" fill="#1D56C4"/>
+      <text x="236" y="47.2" font-size="6.5" font-weight="700" fill="#1D56C4">V2 模板（重构版）</text>
+
+      <!-- Group 1: Phase 1 stage_one_system: 30.4 KB (h=63.8, y=80.2) vs 3.2 KB (h=6.7, y=137.3) -->
+      <rect x="44" y="80.2" width="32" height="63.8" rx="2" fill="#C4C3BA"/>
+      <text x="60" y="76.0" class="mono" font-size="7.2" font-weight="700" fill="#52524B" text-anchor="middle">30.4KB</text>
+      <rect x="80" y="137.3" width="32" height="6.7" rx="1.5" fill="#1D56C4"/>
+      <text x="96" y="132.8" class="mono" font-size="7.3" font-weight="800" fill="#1D56C4" text-anchor="middle">3.2KB</text>
+      <rect x="77" y="114.5" width="38" height="12" rx="2" fill="#FCEEEB"/>
+      <text x="96" y="122.8" class="mono" font-size="6.4" font-weight="800" fill="#C93B2B" text-anchor="middle">−89.6%</text>
+      <text x="78" y="156.5" font-size="7.1" font-weight="700" fill="#18181B" text-anchor="middle">Phase 1 抽取</text>
+      <text x="78" y="167" class="mono" font-size="6.0" fill="#8C8C82" text-anchor="middle">569L → 53L</text>
+
+      <!-- Group 2: Phase 2 consolidation: 51.2 KB (h=107.5, y=36.5) vs 3.1 KB (h=6.5, y=137.5) -->
+      <rect x="138" y="36.5" width="32" height="107.5" rx="2" fill="#C4C3BA"/>
+      <text x="154" y="32.2" class="mono" font-size="7.2" font-weight="700" fill="#52524B" text-anchor="middle">51.2KB</text>
+      <rect x="174" y="137.5" width="32" height="6.5" rx="1.5" fill="#1D56C4"/>
+      <text x="190" y="132.8" class="mono" font-size="7.3" font-weight="800" fill="#1D56C4" text-anchor="middle">3.1KB</text>
+      <rect x="171" y="114.5" width="38" height="12" rx="2" fill="#FCEEEB"/>
+      <text x="190" y="122.8" class="mono" font-size="6.4" font-weight="800" fill="#C93B2B" text-anchor="middle">−93.9%</text>
+      <text x="172" y="156.5" font-size="7.1" font-weight="700" fill="#18181B" text-anchor="middle">Phase 2 合并</text>
+      <text x="172" y="167" class="mono" font-size="6.0" fill="#8C8C82" text-anchor="middle">880L → 52L</text>
+
+      <!-- Group 3: Read path injection: 6.6 KB (h=13.9, y=130.1) vs 2.1 KB (h=4.4, y=139.6) -->
+      <rect x="244" y="130.1" width="32" height="13.9" rx="1.5" fill="#C4C3BA"/>
+      <text x="260" y="125.8" class="mono" font-size="7.2" font-weight="700" fill="#52524B" text-anchor="middle">6.6KB</text>
+      <rect x="280" y="139.6" width="32" height="4.4" rx="1.2" fill="#1D56C4"/>
+      <text x="296" y="134.8" class="mono" font-size="7.3" font-weight="800" fill="#1D56C4" text-anchor="middle">2.1KB</text>
+      <rect x="277" y="114.5" width="38" height="12" rx="2" fill="#EBF2FC"/>
+      <text x="296" y="122.8" class="mono" font-size="6.4" font-weight="800" fill="#1D56C4" text-anchor="middle">−68.2%</text>
+      <text x="278" y="156.5" font-size="7.1" font-weight="700" fill="#18181B" text-anchor="middle">Read 注入</text>
+      <text x="278" y="167" class="mono" font-size="6.0" fill="#8C8C82" text-anchor="middle">130L → 44L</text>
+    </svg>
+  </div>
+
+  <!-- 3 KPI Chips -->
+  <div class="cover-kpi-row">
+    <div class="cover-kpi">
+      <div class="cover-kpi-val" style="color:var(--blue);">0 向量库</div>
+      <div class="cover-kpi-lbl">纯本地 SQLite + Markdown + Git Diff 驱动</div>
+    </div>
+    <div class="cover-kpi">
+      <div class="cover-kpi-val" style="color:var(--teal);">6 级分配</div>
+      <div class="cover-kpi-lbl">Rust 按来源分级 · 人类指令绝不被日志挤掉</div>
+    </div>
+    <div class="cover-kpi">
+      <div class="cover-kpi-val" style="color:var(--red);">7 层沙盒</div>
+      <div class="cover-kpi-lbl">断网禁递归 · 引用计数 + 30 天自然淘汰</div>
+    </div>
+  </div>
+
+  <!-- 3-Part Navigation Map -->
+  <div class="cover-map">
+    <div class="cover-map-item" style="border-color:var(--blue);">
+      <div class="cover-map-head" style="color:var(--blue);">Part A · 架构与 V2</div>
+      <div class="cover-map-desc">02–04 双阶段架构 · V1→V2 剧变 · 防过度泛化</div>
+    </div>
+    <div class="cover-map-item" style="border-color:var(--teal);">
+      <div class="cover-map-head" style="color:var(--teal);">Part B · 写入工程</div>
+      <div class="cover-map-desc">05–08 配额门禁 · 6 级分配 · Git Diff · 双锁租约</div>
+    </div>
+    <div class="cover-map-item" style="border-color:var(--red);">
+      <div class="cover-map-head" style="color:var(--red);">Part C · 闭环与安全</div>
+      <div class="cover-map-desc">09–12 引用衰减 · 7 层沙盒 · 跨 Agent 迁移 · 铁律</div>
+    </div>
+  </div>
+
+  <div class="source-line">源码基线：github.com/openai/codex @ 2855ee11（2026-12-12）· codex-rs/memories 全链路拆解</div>
+</section>
+
+<!-- ==================== PAGE 02: PART A · 01 ARCHITECTURE ==================== -->
+<section class="page" id="p2">
+  <header class="topbar">
+    <span class="sec-tag a">Part A · 架构全景 · 01</span>
+    <span class="page-num">02 / 12</span>
+  </header>
+  <h1 class="page-title"><span class="q">放弃向量库与图谱：</span>Codex 记忆是套离线双阶段编译器</h1>
+  <p class="prose tight">Codex 没引入任何 Vector DB 或 Embedding 索引，而是把历史会话（<code>.jsonl</code>）当作只读源码，在新会话启动时后台异步跑<strong>两阶段编译</strong>，生成本地 Markdown 供后续会话直接注入与精确跳转。</p>
+
+  <div class="visual">
+    <!-- Architecture Diagram (clean zero-crossing routing!) -->
+    <div class="card-panel" style="padding:6px 7px; margin-bottom:7px;">
+      <div class="panel-head" style="margin-bottom:3.5px;">
+        <span class="panel-title">Codex 记忆系统端到端数据流（Write / Store / Read 闭环）</span>
+        <span class="panel-sub">异步后台 · 零交互阻塞</span>
+      </div>
+      <svg width="340" height="164" viewBox="0 0 340 164" style="display:block;">
+        <defs>
+          <marker id="arr-b" markerWidth="5" markerHeight="5" refX="4.2" refY="2.5" orient="auto">
+            <path d="M0,0 L5,2.5 L0,5 z" fill="#1D56C4"/>
+          </marker>
+          <marker id="arr-t" markerWidth="5" markerHeight="5" refX="4.2" refY="2.5" orient="auto">
+            <path d="M0,0 L5,2.5 L0,5 z" fill="#0F6B5C"/>
+          </marker>
+          <marker id="arr-r" markerWidth="5" markerHeight="5" refX="4.2" refY="2.5" orient="auto">
+            <path d="M0,0 L5,2.5 L0,5 z" fill="#C93B2B"/>
+          </marker>
+        </defs>
+
+        <!-- Row 1: Write Pipeline -->
+        <rect x="2" y="3" width="336" height="58" rx="4" fill="#F3F8F6" stroke="#BDDED7" stroke-width="0.9" stroke-dasharray="3,2"/>
+        <text x="8" y="13.5" font-size="6.4" font-weight="700" fill="#0F6B5C">异步写入管线 · codex-memories-write（根会话启动触发）</text>
+
+        <rect x="8" y="19" width="66" height="35" rx="3" fill="#FFFFFF" stroke="#0F6B5C" stroke-width="1"/>
+        <text x="41" y="32.5" font-size="7.1" font-weight="700" fill="#18181B" text-anchor="middle">历史 Rollout</text>
+        <text x="41" y="43.5" class="mono" font-size="5.8" fill="#6A6A61" text-anchor="middle">倒读 8MB · 过滤</text>
+
+        <line x1="74" y1="36.5" x2="88" y2="36.5" stroke="#0F6B5C" stroke-width="1.2" marker-end="url(#arr-t)"/>
+
+        <rect x="90" y="19" width="76" height="35" rx="3" fill="#EBF5F2" stroke="#0F6B5C" stroke-width="1.1"/>
+        <text x="128" y="32.5" font-size="7.1" font-weight="800" fill="#0F6B5C" text-anchor="middle">Phase 1 抽取</text>
+        <text x="128" y="43.5" class="mono" font-size="5.8" fill="#2C2C28" text-anchor="middle">并行×8 · Low 推理</text>
+
+        <line x1="166" y1="36.5" x2="180" y2="36.5" stroke="#0F6B5C" stroke-width="1.2" marker-end="url(#arr-t)"/>
+
+        <rect x="182" y="19" width="68" height="35" rx="3" fill="#FFFFFF" stroke="#1D56C4" stroke-width="1.1"/>
+        <text x="216" y="32.5" font-size="7.1" font-weight="800" fill="#1D56C4" text-anchor="middle">独立 SQLite</text>
+        <text x="216" y="43.5" class="mono" font-size="5.7" fill="#52524B" text-anchor="middle">stage1 / jobs</text>
+
+        <line x1="250" y1="36.5" x2="264" y2="36.5" stroke="#0F6B5C" stroke-width="1.2" marker-end="url(#arr-t)"/>
+
+        <rect x="266" y="19" width="66" height="35" rx="3" fill="#EBF5F2" stroke="#0F6B5C" stroke-width="1.1"/>
+        <text x="299" y="32.5" font-size="7.1" font-weight="800" fill="#0F6B5C" text-anchor="middle">Phase 2 合并</text>
+        <text x="299" y="43.5" class="mono" font-size="5.8" fill="#2C2C28" text-anchor="middle">单例 · Git Diff</text>
+
+        <!-- Vertical connector Phase 2 -> Workspace -->
+        <line x1="299" y1="54" x2="299" y2="79" stroke="#1D56C4" stroke-width="1.2" marker-end="url(#arr-b)"/>
+
+        <!-- Row 2: Read Injection (left) and Local Git Markdown Workspace (right), with clean gap x=144..186 -->
+        <rect x="6" y="81" width="136" height="45" rx="3.5" fill="#FFFFFF" stroke="#18181B" stroke-width="1.1"/>
+        <text x="74" y="94.5" font-size="7.0" font-weight="800" fill="#18181B" text-anchor="middle">新会话 Read · ext/memories</text>
+        <text x="74" y="106" font-size="6.0" fill="#2C2C28" text-anchor="middle">启动直注 summary（≤2.5K tok）</text>
+        <text x="74" y="116.5" class="mono" font-size="5.5" fill="#6A6A61" text-anchor="middle">list / read / search / note</text>
+
+        <!-- Arrow Workspace -> New Session -->
+        <line x1="186" y1="103.5" x2="144" y2="103.5" stroke="#1D56C4" stroke-width="1.2" marker-end="url(#arr-b)"/>
+        <rect x="155" y="96.5" width="22" height="11" rx="2" fill="#EBF2FC"/>
+        <text x="166" y="104.2" font-size="5.8" font-weight="700" fill="#1D56C4" text-anchor="middle">注入</text>
+
+        <rect x="186" y="81" width="150" height="45" rx="3.5" fill="#F3F7FD" stroke="#1D56C4" stroke-width="1.1"/>
+        <text x="261" y="94.5" font-size="7.1" font-weight="800" fill="#1D56C4" text-anchor="middle">~/.codex/memories{,_v2}/.git</text>
+        <text x="261" y="106" class="mono" font-size="5.75" fill="#2C2C28" text-anchor="middle">memory_summary.md · rollout_summaries/</text>
+        <text x="261" y="116.5" class="mono" font-size="5.55" fill="#6A6A61" text-anchor="middle">V1 含 MEMORY.md + skills/ · extensions/</text>
+
+        <!-- Clean Feedback Loop routed through open channel x=166 -> y=68 -> x=216 -> SQLite! -->
+        <path d="M 74 126 L 74 148 L 166 148 L 166 111 M 166 94 L 166 69 L 216 69 L 216 56" fill="none" stroke="#C93B2B" stroke-width="1.15" stroke-dasharray="3,1.8" marker-end="url(#arr-r)"/>
+        <!-- Wide pill with generous padding -->
+        <rect x="34" y="139" width="174" height="17" rx="3" fill="#FCEEEB" stroke="#F2CAC4" stroke-width="0.8"/>
+        <text x="121" y="150" font-size="6.4" font-weight="700" fill="#C93B2B" text-anchor="middle">回复末尾 &lt;oai-mem-citation&gt; 回写 usage_count</text>
+      </svg>
+    </div>
+
+    <!-- Crate Responsibility Table -->
+    <table class="ed-table" style="margin-bottom:6px;">
+      <thead>
+        <tr>
+          <th style="width:31%;">核心 Crate / 目录</th>
+          <th style="width:19%;">角色</th>
+          <th style="width:50%;">源码职责（commit 2855ee11 实测）</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>memories/write</code></td>
+          <td><span class="badge b">写入引擎</span></td>
+          <td>门禁与配额守卫、Phase 1/2 编排、Git Diff、外部锁与 V1/V2 模板</td>
+        </tr>
+        <tr>
+          <td><code>ext/memories</code></td>
+          <td><span class="badge a">读取与工具</span></td>
+          <td>启动注入 <code>memory_summary.md</code> + 4 个本地沙盒记忆工具</td>
+        </tr>
+        <tr>
+          <td><code>memories/read</code></td>
+          <td><span class="badge c">引用遥测</span></td>
+          <td>解析 <code>&lt;oai-mem-citation&gt;</code> 回流 + Shell AST 读文件监控</td>
+        </tr>
+        <tr>
+          <td><code>state/memory_*</code></td>
+          <td><span class="badge g">独立数据库</span></td>
+          <td>已从主库拆出独立 SQLite，管理 V1/V2 双库、租约、冷却与遗忘</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="apply-box a">
+      <span class="apply-label">源码勘误彩蛋：</span>仓库 <code>memories/README.md</code> 仍写着编排在 <code>core/src/memories</code>，但实读主干代码发现它已全面迁入 <code>memories/write</code>，且读取注入已独立为 <code>ext/memories</code> 扩展。
+    </div>
+  </div>
+  <div class="source-line">来源：codex-rs/memories/{README.md,read,write} · codex-rs/ext/memories · codex-rs/state/migrations/0035_drop_memory_tables.sql</div>
+</section>
+
+<!-- ==================== PAGE 03: PART A · 02 V1 -> V2 SHIFT ==================== -->
+<section class="page" id="p3">
+  <header class="topbar">
+    <span class="sec-tag a">Part A · 架构剧变 · 02</span>
+    <span class="page-num">03 / 12</span>
+  </header>
+  <h1 class="page-title"><span class="q">OpenAI 推翻 V1：</span>提示词砍 90%，删 MEMORY.md</h1>
+  <p class="prose tight">主干源码里藏着一套正在灰度预热的新一代记忆管线 <strong>V2</strong>（<code>memories_v2/</code>）。与大众熟知的 V1 四层金字塔不同，V2 直接拆掉中间手册层，让单次摘要直达注入目录。</p>
+
+  <div class="visual">
+    <!-- V1 vs V2 Structural Pyramid SVG -->
+    <div class="card-panel" style="padding:6.5px 7px; margin-bottom:7.5px;">
+      <div class="panel-head" style="margin-bottom:4.5px;">
+        <span class="panel-title">产物层级对比：V1 四层重型手册 vs V2 两层直连</span>
+        <span class="panel-sub">phase1_output.rs · phase2.rs</span>
+      </div>
+      <svg width="340" height="114" viewBox="0 0 340 114" style="display:block;">
+        <!-- V1 Box -->
+        <rect x="2" y="2" width="162" height="110" rx="3.5" fill="#F9F8F4" stroke="#D5D4CA" stroke-width="0.9"/>
+        <text x="10" y="15" font-size="7.3" font-weight="800" fill="#52524B">V1 · ~/.codex/memories（旧版）</text>
+        <rect x="10" y="21" width="146" height="17.5" rx="2" fill="#FFFFFF" stroke="#C9C7BC" stroke-width="0.8"/>
+        <text x="83" y="32.2" class="mono" font-size="6.25" fill="#2C2C28" text-anchor="middle">1. rollout → raw_memory + summary</text>
+        <rect x="10" y="42.5" width="146" height="17.5" rx="2" fill="#FFFFFF" stroke="#C9C7BC" stroke-width="0.8"/>
+        <text x="83" y="53.7" class="mono" font-size="6.25" fill="#2C2C28" text-anchor="middle">2. 拼接 raw_memories.md（中间层）</text>
+        <rect x="10" y="64" width="146" height="17.5" rx="2" fill="#FCEEEB" stroke="#EAB8B0" stroke-width="0.8"/>
+        <text x="83" y="75.2" class="mono" font-size="6.25" font-weight="700" fill="#C93B2B" text-anchor="middle">3. 聚类 MEMORY.md + skills/*</text>
+        <rect x="10" y="85.5" width="146" height="19" rx="2" fill="#EDEDEA" stroke="#B8B8AE" stroke-width="0.8"/>
+        <text x="83" y="97.5" class="mono" font-size="6.25" font-weight="700" fill="#18181B" text-anchor="middle">4. memory_summary.md（88.3KB）</text>
+
+        <!-- Arrow -->
+        <text x="171" y="60" font-size="11.5" font-weight="800" fill="#1D56C4" text-anchor="middle">→</text>
+
+        <!-- V2 Box -->
+        <rect x="178" y="2" width="160" height="110" rx="3.5" fill="#F3F7FD" stroke="#1D56C4" stroke-width="1.1"/>
+        <text x="186" y="15" font-size="7.3" font-weight="800" fill="#1D56C4">V2 · ~/.codex/memories_v2（重构）</text>
+        <rect x="186" y="23" width="144" height="27" rx="2.5" fill="#FFFFFF" stroke="#8FB4EE" stroke-width="0.9"/>
+        <text x="258" y="34.5" class="mono" font-size="6.4" font-weight="700" fill="#18181B" text-anchor="middle">1. rollout_summaries/*.md</text>
+        <text x="258" y="45" font-size="6.1" fill="#6A6A61" text-anchor="middle">仅抽 summary（≤9KB）+ slug</text>
+
+        <line x1="258" y1="50" x2="258" y2="62" stroke="#1D56C4" stroke-width="1.2"/>
+        <text x="295" y="59" font-size="6.0" font-weight="700" fill="#C93B2B" text-anchor="middle">直连 · 删中间 2 层</text>
+
+        <rect x="186" y="63.5" width="144" height="41" rx="2.5" fill="#EBF2FC" stroke="#1D56C4" stroke-width="1"/>
+        <text x="258" y="76.5" class="mono" font-size="6.6" font-weight="800" fill="#1D56C4" text-anchor="middle">2. memory_summary.md</text>
+        <text x="258" y="87" font-size="6.15" fill="#2C2C28" text-anchor="middle">硬上限 &lt;10KB · 含精确文件/PR指针</text>
+        <text x="258" y="98" class="mono" font-size="5.9" font-weight="700" fill="#0F6B5C" text-anchor="middle">三段核心 Prompt 共 8.4 KB（−90.5%）</text>
+      </svg>
+    </div>
+
+    <!-- Comparison Table -->
+    <table class="ed-table" style="margin-bottom:7px;">
+      <thead>
+        <tr>
+          <th style="width:23%;">对比维度</th>
+          <th style="width:37%;">V1（默认稳定版）</th>
+          <th style="width:40%;">V2（双写预热新版）</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Phase 1 输出</strong></td>
+          <td><code>raw_memory</code> + <code>summary</code> + <code>slug</code></td>
+          <td><strong>不解码 <code>raw_memory</code></strong>；<code>summary</code> 限 <span class="nw">9,000 B</span></td>
+        </tr>
+        <tr>
+          <td><strong>输入截断</strong></td>
+          <td>序列化后整段首尾 Token 截断</td>
+          <td>Rust <strong>6 级来源优先级分配器</strong> + <span class="nw">8.9KB 分片</span></td>
+        </tr>
+        <tr>
+          <td><strong>Phase 2 产物</strong></td>
+          <td><code>raw_memories.md</code> → <code>MEMORY.md</code> + <code>skills/</code> + <code>summary</code></td>
+          <td>跳过 <code>raw_memories.md</code>，<strong>不要求 <code>MEMORY.md</code></strong>，直出 4 章节 <code>summary</code></td>
+        </tr>
+        <tr>
+          <td><strong>读取行为</strong></td>
+          <td>鼓励 4–6 步 Quick Pass 搜手册</td>
+          <td>先用注入指针干活，<strong>禁止投机翻旧账</strong></td>
+        </tr>
+        <tr>
+          <td><strong>双写隔离</strong></td>
+          <td><code>memories/</code> + 主记忆库</td>
+          <td><code>memories_v2/</code> + 独立 SQLite + 就绪计数表</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="apply-box a">
+      <span class="apply-label">平滑切换机制：</span>当配置 <code>dual_write = true</code> 且主版本为 V1 时，每次启动并行拉起 V1/V2 两条管线，独立落盘、互不干扰；重置或删会话时 <code>StateRuntime</code> 会同步覆盖双版本。
+    </div>
+  </div>
+  <div class="source-line">来源：protocol/src/memory_version.rs · memories/write/src/{start,phase1_output,phase2,workspace}.rs · state/src/runtime/memory_versions.rs</div>
+</section>
+
+<!-- ==================== PAGE 04: PART A · 03 ANTI-OVERGENERALIZATION ==================== -->
+<section class="page" id="p4">
+  <header class="topbar">
+    <span class="sec-tag a">Part A · 提示词哲学 · 03</span>
+    <span class="page-num">04 / 12</span>
+  </header>
+  <h1 class="page-title"><span class="q">为什么砍掉 90% 提示词？</span>因为旧版太爱替用户脑补</h1>
+  <p class="prose tight">逐字读完 V1（1,579 行）和 V2（149 行）全部模板，能一眼看出 OpenAI 踩过的最大坑：<strong>记太宽的“伪偏好”比没记忆更致命</strong>——它会在每次新会话开头被注入，把后续任务全绑死。</p>
+
+  <div class="visual">
+    <!-- V1 vs V2 Philosophy Cards -->
+    <div class="two-col" style="margin-bottom:7.5px;">
+      <div class="mini-card" style="border-top:2.2px solid #9A998E;">
+        <div class="mini-head">
+          <span class="mini-title" style="color:#52524B;">V1 思路 · 激进归纳默认</span>
+          <span class="badge g">88.3 KB</span>
+        </div>
+        <ul class="mini-list">
+          <li>“用户多敲按键说明的事，考虑升格成未来默认行为”</li>
+          <li>写满 880 行格式手册，要求聚类 <code># Task Group</code>、抽 <code>skills/</code></li>
+          <li>用大段散文教模型“先看用户消息再看助手消息”</li>
+          <li>结果：单次要求常被夸大成全局习惯，新任务被误导</li>
+        </ul>
+      </div>
+      <div class="mini-card tint-a" style="border-top:2.2px solid var(--blue);">
+        <div class="mini-head">
+          <span class="mini-title" style="color:var(--blue);">V2 思路 · 认知诚实防泛化</span>
+          <span class="badge a">8.4 KB</span>
+        </div>
+        <ul class="mini-list a">
+          <li>明确警告：<strong>宽泛僵化的归纳会误导并束缚未来 Agent</strong></li>
+          <li>写任务历史，不写用户画像；严格区分观测、提案与已执行</li>
+          <li>仅凭“显式声明为默认”或“跨任务重复出现”才进用户偏好</li>
+          <li>证据缺失不等于未授权，保留不确定性与可能过期状态</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Golden Verbatim Example from stage_one_system_v2.md -->
+    <div class="quote-compare" style="margin-bottom:7.5px;">
+      <div class="panel-head" style="margin-bottom:3.5px;">
+        <span class="panel-title">源码里的黄金反例（<code>stage_one_system_v2.md</code> L26–30）</span>
+        <span class="badge c">严禁越界归纳</span>
+      </div>
+      <div class="quote-row">
+        <span class="badge g">用户原话</span>
+        <span><code>"show me the plan before editing this"</code>（本次改前先看计划）</span>
+      </div>
+      <div class="quote-row">
+        <span class="badge b">✓ 允许写</span>
+        <span><strong>“用户要求在修改前先展示计划”</strong>（锁死在当前任务上下文）</span>
+      </div>
+      <div class="quote-row">
+        <span class="badge c">✗ 禁止写</span>
+        <span>“用户偏好 Agent 先展示计划再修改”（除非用户明说 <code>"I prefer..."</code>）</span>
+      </div>
+    </div>
+
+    <!-- V2 Hard Validation Contract + Read Path V2 Discipline -->
+    <div class="card-panel" style="padding:6.5px 8px; margin-bottom:7px; background:var(--surface-alt);">
+      <div class="panel-head" style="margin-bottom:4px;">
+        <span class="panel-title">V2 <code>memory_summary.md</code> 硬校验 + 读取铁律</span>
+        <span class="panel-sub">&lt; 10,000 B</span>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin-bottom:5px;">
+        <div style="background:#FFF; border:1px solid var(--rule); border-radius:2.5px; padding:4px 4px; text-align:center;">
+          <div class="mono" style="font-size:6.3px; font-weight:700; color:var(--blue);">## User Profile</div>
+          <div style="font-size:6.0px; color:var(--muted); margin-top:1px;">克制用户快照</div>
+        </div>
+        <div style="background:#FFF; border:1px solid var(--rule); border-radius:2.5px; padding:4px 4px; text-align:center;">
+          <div class="mono" style="font-size:6.05px; font-weight:700; color:var(--blue);">## User preferences</div>
+          <div style="font-size:6.0px; color:var(--muted); margin-top:1px;">仅跨任务可复用</div>
+        </div>
+        <div style="background:#FFF; border:1px solid var(--rule); border-radius:2.5px; padding:4px 4px; text-align:center;">
+          <div class="mono" style="font-size:6.3px; font-weight:700; color:var(--blue);">## General Tips</div>
+          <div style="font-size:6.0px; color:var(--muted); margin-top:1px;">环境/避坑要点</div>
+        </div>
+        <div style="background:#FFF; border:1px solid var(--rule); border-radius:2.5px; padding:4px 4px; text-align:center;">
+          <div class="mono" style="font-size:5.95px; font-weight:700; color:var(--blue);">## What's in Memory</div>
+          <div style="font-size:6.0px; color:var(--muted); margin-top:1px;">项目/日期精确指针</div>
+        </div>
+      </div>
+      <div style="font-size:7.0px; color:var(--body); line-height:1.42; border-top:1px dashed var(--rule); padding-top:4px;">
+        <strong>格式红线：</strong>首行须为精确 <code>v1</code>；指针只写实有 <code>rollout_summaries/&lt;file&gt;</code>、<code>thread_id</code> 与 PR 链接，严禁拼接猜测。<br>
+        <strong>读取克制（<code>read_path_v2.md</code>）：</strong>记忆不是现状证明；仅当原文细节会改变结论时才翻历史，禁止投机检索与刷引用。
+      </div>
+    </div>
+
+    <div class="apply-box a">
+      <span class="apply-label">为什么能省 90% 提示词？</span>V1 用 500 行散文求模型别被工具输出带偏；V2 直接把来源排序和长度红线写进 Rust 代码，Prompt 只留「绝不过度泛化」的认知底线。
+    </div>
+  </div>
+  <div class="source-line">来源：memories/write/templates/memories/{stage_one_system,consolidation}_v2.md · ext/memories/templates/memories/read_path_v2.md</div>
+</section>
+
+<!-- ==================== PAGE 05: PART B · 01 STARTUP GATES & QUOTA ==================== -->
+<section class="page" id="p5">
+  <header class="topbar">
+    <span class="sec-tag b">Part B · 启动门禁与配额 · 01</span>
+    <span class="page-num">05 / 12</span>
+  </header>
+  <h1 class="page-title"><span class="q">后台记忆绝不抢额度：</span>启动前先过 5 道硬门禁</h1>
+  <p class="prose tight">后台抽记忆要耗模型 Token。若用户额度见底还在后台总结旧会话，交互体验会立刻崩盘。Codex 在 <code>start.rs</code> 与 <code>guard.rs</code> 里把免费清理放最前，把额度熔断卡在调用模型之前。</p>
+
+  <div class="visual">
+    <!-- 5-Gate SVG Flow -->
+    <div class="card-panel" style="padding:6px 7px; margin-bottom:7px;">
+      <div class="panel-head" style="margin-bottom:3.5px;">
+        <span class="panel-title">根会话启动时的 5 道串行门禁（任一不过即静默退出）</span>
+        <span class="panel-sub">tokio::spawn 后台</span>
+      </div>
+      <svg width="340" height="78" viewBox="0 0 340 78" style="display:block;">
+        <defs>
+          <marker id="arr-g5" markerWidth="4.5" markerHeight="4.5" refX="3.8" refY="2.25" orient="auto">
+            <path d="M0,0 L4.5,2.25 L0,4.5 z" fill="#0F6B5C"/>
+          </marker>
+        </defs>
+        <!-- Gate 1 -->
+        <rect x="2" y="10" width="60" height="44" rx="3" fill="#F3F8F6" stroke="#0F6B5C" stroke-width="0.9"/>
+        <text x="32" y="24" class="mono" font-size="6.0" font-weight="700" fill="#0F6B5C" text-anchor="middle">GATE 1</text>
+        <text x="32" y="35" font-size="6.8" font-weight="700" fill="#18181B" text-anchor="middle">根会话校验</text>
+        <text x="32" y="45.5" font-size="5.6" fill="#6A6A61" text-anchor="middle">非临时/非子Agent</text>
+        <line x1="62" y1="32" x2="70" y2="32" stroke="#0F6B5C" stroke-width="1" marker-end="url(#arr-g5)"/>
+
+        <!-- Gate 2 -->
+        <rect x="71" y="10" width="60" height="44" rx="3" fill="#F3F8F6" stroke="#0F6B5C" stroke-width="0.9"/>
+        <text x="101" y="24" class="mono" font-size="6.0" font-weight="700" fill="#0F6B5C" text-anchor="middle">GATE 2</text>
+        <text x="101" y="35" font-size="6.8" font-weight="700" fill="#18181B" text-anchor="middle">目录初始化</text>
+        <text x="101" y="45.5" font-size="5.6" fill="#6A6A61" text-anchor="middle">禁软链·建目录</text>
+        <line x1="131" y1="32" x2="139" y2="32" stroke="#0F6B5C" stroke-width="1" marker-end="url(#arr-g5)"/>
+
+        <!-- Gate 3 -->
+        <rect x="140" y="10" width="62" height="44" rx="3" fill="#EBF5F2" stroke="#0F6B5C" stroke-width="1"/>
+        <text x="171" y="24" class="mono" font-size="6.0" font-weight="700" fill="#0F6B5C" text-anchor="middle">GATE 3</text>
+        <text x="171" y="35" font-size="6.8" font-weight="800" fill="#0F6B5C" text-anchor="middle">0 Token清理</text>
+        <text x="171" y="45.5" font-size="5.6" fill="#2C2C28" text-anchor="middle">删&gt;30天未用(≤200)</text>
+        <line x1="202" y1="32" x2="210" y2="32" stroke="#0F6B5C" stroke-width="1" marker-end="url(#arr-g5)"/>
+
+        <!-- Gate 4 -->
+        <rect x="211" y="10" width="66" height="44" rx="3" fill="#FCEEEB" stroke="#C93B2B" stroke-width="1.15"/>
+        <text x="244" y="24" class="mono" font-size="6.0" font-weight="800" fill="#C93B2B" text-anchor="middle">GATE 4 熔断</text>
+        <text x="244" y="35" font-size="6.8" font-weight="800" fill="#18181B" text-anchor="middle">额度 ≥ 25%</text>
+        <text x="244" y="45.5" font-size="5.6" fill="#C93B2B" text-anchor="middle">主/副窗已用≤75%</text>
+        <line x1="277" y1="32" x2="285" y2="32" stroke="#0F6B5C" stroke-width="1" marker-end="url(#arr-g5)"/>
+
+        <!-- Gate 5 -->
+        <rect x="286" y="10" width="52" height="44" rx="3" fill="#1D56C4" stroke="#1D56C4" stroke-width="1"/>
+        <text x="312" y="24" class="mono" font-size="5.9" font-weight="700" fill="#CFE0FA" text-anchor="middle">RUN</text>
+        <text x="312" y="35.5" font-size="6.8" font-weight="800" fill="#FFFFFF" text-anchor="middle">P1 → P2</text>
+        <text x="312" y="46" font-size="5.5" fill="#DCE9FC" text-anchor="middle">顺序异步跑</text>
+
+        <!-- Bottom note -->
+        <text x="170" y="70" font-size="6.2" fill="#6A6A61" text-anchor="middle">配额不足时上报 metric: skipped_rate_limit，直接退出（但 Gate 3 免费瘦库已完成）</text>
+      </svg>
+    </div>
+
+    <!-- MemoriesConfig Verified Defaults Table -->
+    <table class="ed-table" style="margin-bottom:6px;">
+      <thead>
+        <tr>
+          <th style="width:42%;">配置项 / 源码常量</th>
+          <th style="width:15%;">默认值</th>
+          <th style="width:43%;">工程含义与合法范围</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>max_rollouts_per_startup</code></td>
+          <td><strong class="mono" style="color:var(--teal);">2 条</strong></td>
+          <td>每次启动最多抽 2 个会话（限 <code class="nw">1–128</code>）</td>
+        </tr>
+        <tr>
+          <td><code>max_rollout_age_days</code></td>
+          <td><strong class="mono">10 天</strong></td>
+          <td>仅回溯近 10 天更新会话（限 <code class="nw">0–90</code>）</td>
+        </tr>
+        <tr>
+          <td><code>min_rollout_idle_hours</code></td>
+          <td><strong class="mono">6 小时</strong></td>
+          <td>静默满 6h 再抽，避活跃窗（限 <code class="nw">1–48</code>）</td>
+        </tr>
+        <tr>
+          <td><code>min_rate_limit_remaining_percent</code></td>
+          <td><strong class="mono" style="color:var(--red);">25%</strong></td>
+          <td>主/副窗余量均须 ≥25%（限 <code class="nw">0–100</code>）</td>
+        </tr>
+        <tr>
+          <td><code>max_raw_memories_for_consolidation</code></td>
+          <td><strong class="mono">256 条</strong></td>
+          <td>Phase 2 载入 Top 256（限 <code class="nw">1–4096</code>）</td>
+        </tr>
+        <tr>
+          <td><code>max_unused_days</code></td>
+          <td><strong class="mono">30 天</strong></td>
+          <td>超 30 天未用自动淘汰（限 <code class="nw">0–365</code>）</td>
+        </tr>
+        <tr>
+          <td><code>REASONING_EFFORT</code> / 扫描上限</td>
+          <td><strong class="mono">Low / Med</strong></td>
+          <td>P1 用 Low（并行 8、扫 5,000）；P2 用 Med</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="apply-box b">
+      <span class="apply-label">先清理再查限流：</span><code>phase1::prune</code> 纯操作本地 SQLite、零 Token 消耗，即便限流也能持续控库体积；限流守卫仅作用于 Codex 后端账号，API Key 场景默认放行。
+    </div>
+  </div>
+  <div class="source-line">来源：codex-rs/config/src/types.rs L60-69, L382-460 · codex-rs/memories/write/src/{start,guard,lib}.rs</div>
+</section>
+
+<!-- ==================== PAGE 06: PART B · 02 TIERED EVIDENCE ALLOCATOR ==================== -->
+<section class="page" id="p6">
+  <header class="topbar">
+    <span class="sec-tag b">Part B · Phase 1 抽取 · 02</span>
+    <span class="page-num">06 / 12</span>
+  </header>
+  <h1 class="page-title"><span class="q">长会话被日志撑爆？</span>V2 用 Rust 写 6 级证据分配器</h1>
+  <p class="prose tight">一次编码会话常掺杂上百 KB 测试报错与文件输出，简单首尾截断会把中段人类纠偏切丢。V2 在 <code>rollout_input.rs</code> 里实现了<strong>按来源分级的确定性预算分配器</strong>。</p>
+
+  <div class="visual">
+    <!-- Pre-processing strip -->
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin-bottom:6px;">
+      <div class="mini-card" style="padding:4.5px 6px;">
+        <div class="mono" style="font-size:6.5px; font-weight:700; color:var(--teal);">① 逆向倒读 JSONL</div>
+        <div style="font-size:6.6px; color:var(--body); line-height:1.32; margin-top:1.5px;">验首行 <code>SessionMeta</code> 后倒读最新 <strong>8 MB</strong>（单条 ≤1 MB）</div>
+      </div>
+      <div class="mini-card" style="padding:4.5px 6px;">
+        <div class="mono" style="font-size:6.5px; font-weight:700; color:var(--teal);">② 剥离静态指令</div>
+        <div style="font-size:6.6px; color:var(--body); line-height:1.32; margin-top:1.5px;">剔除 <code>AGENTS.md</code> 与 <code>&lt;skill&gt;</code>，防静态规范混入记忆</div>
+      </div>
+      <div class="mini-card" style="padding:4.5px 6px;">
+        <div class="mono" style="font-size:6.5px; font-weight:700; color:var(--teal);">③ 媒体占位 + 脱敏</div>
+        <div style="font-size:6.6px; color:var(--body); line-height:1.32; margin-top:1.5px;">图音改占位符，密钥替换 <code>[REDACTED_SECRET]</code></div>
+      </div>
+    </div>
+
+    <!-- 6-Tier Priority Staircase SVG -->
+    <div class="card-panel" style="padding:6px 7px; margin-bottom:6.5px;">
+      <div class="panel-head" style="margin-bottom:3.5px;">
+        <span class="panel-title">V2 六级来源优先级阶梯（70% 窗口预算 · 缺省 150K tok）</span>
+        <span class="panel-sub">serialize_tiered_input</span>
+      </div>
+      <svg width="340" height="162" viewBox="0 0 340 162" style="display:block;">
+        <!-- Tier 1 -->
+        <rect x="4" y="4" width="224" height="22" rx="3" fill="#0F6B5C"/>
+        <text x="11" y="17.8" class="mono" font-size="6.8" font-weight="800" fill="#B8EDE2">T1</text>
+        <text x="27" y="17.8" font-size="7.2" font-weight="800" fill="#FFFFFF">Human · 人类发言 + request_user_input 问答配对</text>
+
+        <!-- Tier 2 -->
+        <rect x="4" y="30" width="206" height="22" rx="3" fill="#1B8271"/>
+        <text x="11" y="43.8" class="mono" font-size="6.8" font-weight="800" fill="#C9F2E9">T2</text>
+        <text x="27" y="43.8" font-size="7.1" font-weight="700" fill="#FFFFFF">Final · 助手最终回复结论</text>
+
+        <!-- Tier 3 -->
+        <rect x="4" y="56" width="188" height="22" rx="3" fill="#3B9989"/>
+        <text x="11" y="69.8" class="mono" font-size="6.8" font-weight="800" fill="#DFF7F2">T3</text>
+        <text x="27" y="69.8" font-size="7.0" font-weight="700" fill="#FFFFFF">OtherAgent · 子 Agent 通知与跨 Agent 通信</text>
+
+        <!-- Tier 4 -->
+        <rect x="4" y="82" width="170" height="22" rx="3" fill="#6BB3A6"/>
+        <text x="11" y="95.8" class="mono" font-size="6.8" font-weight="800" fill="#FFFFFF">T4</text>
+        <text x="27" y="95.8" font-size="7.0" font-weight="600" fill="#FFFFFF">Commentary · 助手中间过程说明</text>
+
+        <!-- Tier 5 -->
+        <rect x="4" y="108" width="152" height="22" rx="3" fill="#A5CEC7"/>
+        <text x="11" y="121.8" class="mono" font-size="6.8" font-weight="800" fill="#18473F">T5</text>
+        <text x="27" y="121.8" font-size="7.0" font-weight="600" fill="#18473F">Context · environment_context</text>
+
+        <!-- Tier 6 -->
+        <rect x="4" y="134" width="134" height="22" rx="3" fill="#E3E2DA" stroke="#B8B7AE" stroke-width="0.7"/>
+        <text x="11" y="147.8" class="mono" font-size="6.8" font-weight="800" fill="#52524B">T6</text>
+        <text x="27" y="147.8" font-size="6.9" font-weight="600" fill="#2C2C28">Tool · 单条 ≤2K tok</text>
+
+        <!-- Right side: Budget filling algorithm panel -->
+        <rect x="236" y="4" width="102" height="152" rx="3.5" fill="#F9F8F4" stroke="#D5D4CA" stroke-width="0.9"/>
+        <text x="243" y="18" font-size="7.0" font-weight="800" fill="#18181B">两步装填算法</text>
+        <line x1="243" y1="23" x2="331" y2="23" stroke="#E3E2DA" stroke-width="0.8"/>
+
+        <text x="243" y="36" font-size="6.6" font-weight="700" fill="#0F6B5C">Step 1 · 按级倒选</text>
+        <text x="243" y="46.5" font-size="6.2" fill="#2C2C28">先装满所有 T1，</text>
+        <text x="243" y="56" font-size="6.2" fill="#2C2C28">再依次 T2 → T6；</text>
+        <text x="243" y="65.5" font-size="6.2" fill="#2C2C28">同级内最新优先，</text>
+        <text x="243" y="75" font-size="6.2" fill="#2C2C28">每行硬顶 10 KB。</text>
+
+        <line x1="243" y1="84" x2="331" y2="84" stroke="#E3E2DA" stroke-width="0.8" stroke-dasharray="2,2"/>
+
+        <text x="243" y="96.5" font-size="6.6" font-weight="700" fill="#1D56C4">Step 2 · 还原正序</text>
+        <text x="243" y="107" font-size="6.2" fill="#2C2C28">按原始时间顺序</text>
+        <text x="243" y="116.5" font-size="6.2" fill="#2C2C28">重新拼接，被省处</text>
+        <text x="243" y="126" font-size="6.2" fill="#2C2C28">插 omitted 标记；</text>
+        <text x="243" y="135.5" font-size="6.2" fill="#2C2C28">按 8,900 B 切块</text>
+        <text x="243" y="145" font-size="6.2" fill="#2C2C28">喂给 Phase 1 模型。</text>
+      </svg>
+    </div>
+
+    <!-- Output Contract & No-op Gate strip -->
+    <div class="two-col" style="margin-bottom:6px;">
+      <div class="mini-card" style="padding:5px 7px; background:var(--surface-alt);">
+        <div class="mini-head" style="margin-bottom:2px;">
+          <span class="mini-title" style="font-size:7.4px;">严格输出契约（<code>phase1_output.rs</code>）</span>
+          <span class="badge b">strict</span>
+        </div>
+        <div class="mini-body" style="font-size:6.8px;"><code>output_schema_strict = true</code> + <code>deny_unknown_fields</code>；二次脱敏后，V2 将 <code>rollout_summary</code> 硬截断在 <strong>9,000 B</strong> 内。</div>
+      </div>
+      <div class="mini-card" style="padding:5px 7px; background:var(--surface-alt);">
+        <div class="mini-head" style="margin-bottom:2px;">
+          <span class="mini-title" style="font-size:7.4px;">无信号门控（No-op Gate）</span>
+          <span class="badge g">空串即清</span>
+        </div>
+        <div class="mini-body" style="font-size:6.8px;">无复盘价值的闲聊返回空串，记 <code>succeeded_no_output</code>；若该线程早年有旧记忆，会顺手删旧行并入队 Phase 2 清理。</div>
+      </div>
+    </div>
+
+    <div class="apply-box b">
+      <span class="apply-label">问答配对细节：</span>当模型调用 <code>request_user_input</code> 提问并收到人类回答时，代码自动将原问题与人类回答拼接并升格为 <code>Tier::Human</code>，避免只剩一句“选 B”而丢语境。
+    </div>
+  </div>
+  <div class="source-line">来源：codex-rs/memories/write/src/rollout_input.rs L28-361 · phase1.rs L274-327 · phase1_output.rs</div>
+</section>
+
+<!-- ==================== PAGE 07: PART B · 03 GIT DIFF ENGINE ==================== -->
+<section class="page" id="p7">
+  <header class="topbar">
+    <span class="sec-tag b">Part B · Phase 2 合并 · 03</span>
+    <span class="page-num">07 / 12</span>
+  </header>
+  <h1 class="page-title"><span class="q">不用时间戳判脏：</span>把记忆目录变成 Git 仓库</h1>
+  <p class="prose tight">Phase 2 把 <code>~/.codex/memories/.git</code> 当作增量状态机——<strong>不靠数据库 watermark 判断有没有活干</strong>，而是先把筛选后的记忆同步落盘，让 <code>git diff</code> 决定是否调用模型。</p>
+
+  <div class="visual">
+    <!-- 5-Step Git Diff Pipeline SVG (taller, clearer 3A/3B branch!) -->
+    <div class="card-panel" style="padding:6.5px 7.5px; margin-bottom:6.5px;">
+      <div class="panel-head" style="margin-bottom:4.5px;">
+        <span class="panel-title">Git 基线驱动的增量合并与安全遗忘全流程</span>
+        <span class="panel-sub">phase2.rs · workspace.rs</span>
+      </div>
+      <svg width="338" height="258" viewBox="0 0 338 258" style="display:block;">
+        <defs>
+          <marker id="arr-p7" markerWidth="4.8" markerHeight="4.8" refX="4" refY="2.4" orient="auto">
+            <path d="M0,0 L4.8,2.4 L0,4.8 z" fill="#0F6B5C"/>
+          </marker>
+          <marker id="arr-p7r" markerWidth="4.8" markerHeight="4.8" refX="4" refY="2.4" orient="auto">
+            <path d="M0,0 L4.8,2.4 L0,4.8 z" fill="#C93B2B"/>
+          </marker>
+        </defs>
+
+        <!-- Step 1 -->
+        <rect x="4" y="3" width="330" height="39" rx="3.5" fill="#F9F8F4" stroke="#D5D4CA" stroke-width="0.9"/>
+        <rect x="10" y="12" width="21" height="21" rx="2.5" fill="#0F6B5C"/>
+        <text x="20.5" y="26" class="mono" font-size="8.2" font-weight="800" fill="#FFFFFF" text-anchor="middle">1</text>
+        <text x="38" y="18.5" font-size="7.6" font-weight="800" fill="#18181B">筛选 Top 256 并按 thread_id 升序稳定落盘</text>
+        <text x="38" y="31.5" font-size="6.6" fill="#52524B">选集按使用频次排，但落盘强改 ID 升序——彻底消除排名变动引起的假 Diff</text>
+
+        <line x1="169" y1="42" x2="169" y2="53" stroke="#0F6B5C" stroke-width="1.15" marker-end="url(#arr-p7)"/>
+
+        <!-- Step 2 -->
+        <rect x="4" y="54" width="330" height="38" rx="3.5" fill="#F9F8F4" stroke="#D5D4CA" stroke-width="0.9"/>
+        <rect x="10" y="62.5" width="21" height="21" rx="2.5" fill="#0F6B5C"/>
+        <text x="20.5" y="76.5" class="mono" font-size="8.2" font-weight="800" fill="#FFFFFF" text-anchor="middle">2</text>
+        <text x="38" y="69.5" font-size="7.6" font-weight="800" fill="#18181B">删落选摘要 + 删超 14 天扩展资源，跑 git diff</text>
+        <text x="38" y="82.5" font-size="6.6" fill="#52524B">淘汰的 rollout_summaries/*.md 与旧资源直接删盘，自然生成删除 Diff</text>
+
+        <!-- Branch arrows -->
+        <line x1="84" y1="92" x2="84" y2="105" stroke="#0F6B5C" stroke-width="1.15" marker-end="url(#arr-p7)"/>
+        <line x1="252" y1="92" x2="252" y2="105" stroke="#C93B2B" stroke-width="1.15" marker-end="url(#arr-p7r)"/>
+
+        <!-- Step 3A: Clean -->
+        <rect x="4" y="106" width="154" height="44" rx="3.5" fill="#EBF5F2" stroke="#0F6B5C" stroke-width="1"/>
+        <text x="81" y="120.5" font-size="7.4" font-weight="800" fill="#0F6B5C" text-anchor="middle">3A · 无变更 且 产物合法</text>
+        <text x="81" y="132.5" font-size="6.5" fill="#2C2C28" text-anchor="middle">零 Token 调用 · 直接成功退出</text>
+        <text x="81" y="143" class="mono" font-size="5.75" fill="#0F6B5C" text-anchor="middle">succeeded_no_workspace_changes</text>
+
+        <!-- Step 3B: Dirty -->
+        <rect x="168" y="106" width="166" height="44" rx="3.5" fill="#FCEEEB" stroke="#C93B2B" stroke-width="1"/>
+        <text x="251" y="120.5" font-size="7.4" font-weight="800" fill="#C93B2B" text-anchor="middle">3B · 有新增 / 修改 / 删除 Diff</text>
+        <text x="251" y="132.5" font-size="6.5" fill="#2C2C28" text-anchor="middle">写 phase2_workspace_diff.md（≤4 MB）</text>
+        <text x="251" y="143" font-size="6.3" font-weight="700" fill="#C93B2B" text-anchor="middle">拉起断网沙盒合并子 Agent 增量修订</text>
+
+        <line x1="251" y1="150" x2="251" y2="163" stroke="#C93B2B" stroke-width="1.15" marker-end="url(#arr-p7r)"/>
+
+        <!-- Step 4 -->
+        <rect x="4" y="164" width="330" height="39" rx="3.5" fill="#FFFFFF" stroke="#1D56C4" stroke-width="1"/>
+        <rect x="10" y="173" width="21" height="21" rx="2.5" fill="#1D56C4"/>
+        <text x="20.5" y="187" class="mono" font-size="8.2" font-weight="800" fill="#FFFFFF" text-anchor="middle">4</text>
+        <text x="38" y="180" font-size="7.6" font-weight="800" fill="#1D56C4">外科手术式遗忘 + 尊重用户手改</text>
+        <text x="38" y="193" font-size="6.6" fill="#2C2C28">只删“仅由已删文件支撑”的条目；混有保留证据的块按需拆分，绝不误伤</text>
+
+        <line x1="169" y1="203" x2="169" y2="214" stroke="#0F6B5C" stroke-width="1.15" marker-end="url(#arr-p7)"/>
+
+        <!-- Step 5 -->
+        <rect x="4" y="215" width="330" height="39" rx="3.5" fill="#F3F8F6" stroke="#0F6B5C" stroke-width="1.1"/>
+        <rect x="10" y="224" width="21" height="21" rx="2.5" fill="#0F6B5C"/>
+        <text x="20.5" y="238" class="mono" font-size="8.2" font-weight="800" fill="#FFFFFF" text-anchor="middle">5</text>
+        <text x="38" y="231" font-size="7.6" font-weight="800" fill="#0F6B5C">先删 diff 文件 → 重置 Git 基线 → 重写 DB 基线标记</text>
+        <text x="38" y="244" font-size="6.5" fill="#2C2C28">校验无软链且二次验锁后抹除 diff，确保被忘记忆不残留于不可达 Git 对象</text>
+      </svg>
+    </div>
+
+    <div class="apply-box b">
+      <span class="apply-label">为什么先删 <code>phase2_workspace_diff.md</code> 再重置基线？</span>因为 diff 里存着刚删掉的旧记忆原文；重置前不先删，它会残留在提示词文件或不可达 Git 对象中，违背“彻底遗忘”。
+    </div>
+  </div>
+  <div class="source-line">来源：codex-rs/memories/write/src/{phase2,workspace,storage}.rs · templates/memories/consolidation*.md</div>
+</section>
+
+<!-- ==================== PAGE 08: PART B · 04 CONCURRENCY & LOCKS ==================== -->
+<section class="page" id="p8">
+  <header class="topbar">
+    <span class="sec-tag b">Part B · 并发与可靠性 · 04</span>
+    <span class="page-num">08 / 12</span>
+  </header>
+  <h1 class="page-title"><span class="q">多开窗口同时启动不打架：</span>双锁、租约、心跳与冷却</h1>
+  <p class="prose tight">开发者常同时开四五个终端会话，或边跑记忆合并边导入外部记忆。Codex 在纯本地 SQLite 上写出了完整的分布式作业调度语义，保证既不重复烧 Token，也不发生并发踩踏。</p>
+
+  <div class="visual">
+    <!-- Dual Lock Visual -->
+    <div class="two-col" style="margin-bottom:6.5px;">
+      <div class="mini-card tint-b" style="border-top:2px solid var(--teal);">
+        <div class="mini-head">
+          <span class="mini-title" style="color:var(--teal);">① 外部进程文件锁</span>
+          <span class="badge b">flock</span>
+        </div>
+        <div class="mini-body" style="margin-bottom:3px;"><code>~/.codex/memories.lock</code>（放在记忆目录<strong>外部同级</strong>），非阻塞 <code>try_lock()</code>，拿不到立刻报 <code>skipped_workspace_busy</code>。</div>
+        <div style="font-size:6.65px; color:var(--teal); font-weight:700;">关键：放外部防 Git 重置/清空目录替换 inode！</div>
+      </div>
+      <div class="mini-card tint-a" style="border-top:2px solid var(--blue);">
+        <div class="mini-head">
+          <span class="mini-title" style="color:var(--blue);">② SQLite 租约作业表</span>
+          <span class="badge a">jobs</span>
+        </div>
+        <div class="mini-body" style="margin-bottom:3px;"><code>BEGIN IMMEDIATE</code> 事务原子抢占，签发 UUID <code>ownership_token</code>，一切状态回写均须校验 <code>status='running'</code> 与 token 一致。</div>
+        <div style="font-size:6.65px; color:var(--blue); font-weight:700;">支持崩溃自愈：租约过期自动允许新 worker 接管。</div>
+      </div>
+    </div>
+
+    <!-- Lease & State Machine Table -->
+    <table class="ed-table" style="margin-bottom:6.5px;">
+      <thead>
+        <tr>
+          <th style="width:27%;">并发保护机制</th>
+          <th style="width:21%;">源码实测值</th>
+          <th style="width:52%;">故障场景与防护动作</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Phase 1 并发与认领</strong></td>
+          <td><span class="mono" style="font-weight:700; color:var(--teal);">并发 8 路</span></td>
+          <td>SQL 子查询限制全局运行中 <code>memory_stage1</code> 数；新会话推进时自动重置 <code>retry_remaining = 3</code></td>
+        </tr>
+        <tr>
+          <td><strong>租约与失败退避</strong></td>
+          <td><span class="mono">3,600s / 3次</span></td>
+          <td>单次租约 1h；失败置 <code>retry_at = now + 3600s</code>，避免接口故障时每次启动热循环报错</td>
+        </tr>
+        <tr>
+          <td><strong>Phase 2 成功冷却</strong></td>
+          <td><span class="mono" style="font-weight:700; color:var(--blue);">6 小时</span></td>
+          <td>距上次成功合并未满 6h 且无报错，直接 <code>SkippedCooldown</code>，高频开新窗不反复触发合并</td>
+        </tr>
+        <tr>
+          <td><strong>心跳续租 + 二次验锁</strong></td>
+          <td><span class="mono">每 90s 续租</span></td>
+          <td>子 Agent 运行期每 90s 续约；丢锁立刻中断；<strong>重置 Git 基线前再做一次心跳确认</strong></td>
+        </tr>
+        <tr>
+          <td><strong>超时停机保锁</strong></td>
+          <td><span class="mono" style="font-weight:700; color:var(--red);">10s 关停超时</span></td>
+          <td>关闭合并线程若 10s 超时，<strong>故意不释放租约</strong>并挂起 <code>Arc&lt;Lock&gt;</code>，等自然过期防双写</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Phase 2 Lifecycle Timeline SVG -->
+    <div class="card-panel" style="padding:5.5px 7px; margin-bottom:6px; background:var(--surface-alt);">
+      <div class="panel-head" style="margin-bottom:3px;">
+        <span class="panel-title">Phase 2 单例锁完整生命周期（<code>phase2.rs</code> L387–564）</span>
+        <span class="panel-sub">零脑裂收尾</span>
+      </div>
+      <svg width="338" height="48" viewBox="0 0 338 48" style="display:block;">
+        <defs>
+          <marker id="arr-p8" markerWidth="4.2" markerHeight="4.2" refX="3.5" refY="2.1" orient="auto">
+            <path d="M0,0 L4.2,2.1 L0,4.2 z" fill="#0F6B5C"/>
+          </marker>
+        </defs>
+        <rect x="2" y="6" width="58" height="34" rx="2.5" fill="#FFFFFF" stroke="#0F6B5C" stroke-width="0.9"/>
+        <text x="31" y="20" class="mono" font-size="6.1" font-weight="700" fill="#0F6B5C" text-anchor="middle">1. Claim</text>
+        <text x="31" y="31.5" font-size="5.6" fill="#52524B" text-anchor="middle">双锁 + 签 UUID</text>
+        <line x1="60" y1="23" x2="68" y2="23" stroke="#0F6B5C" stroke-width="1" marker-end="url(#arr-p8)"/>
+
+        <rect x="70" y="6" width="64" height="34" rx="2.5" fill="#EBF5F2" stroke="#0F6B5C" stroke-width="0.9"/>
+        <text x="102" y="20" class="mono" font-size="6.1" font-weight="700" fill="#0F6B5C" text-anchor="middle">2. Running</text>
+        <text x="102" y="31.5" font-size="5.6" fill="#2C2C28" text-anchor="middle">90s 心跳续 1h</text>
+        <line x1="134" y1="23" x2="142" y2="23" stroke="#0F6B5C" stroke-width="1" marker-end="url(#arr-p8)"/>
+
+        <rect x="144" y="6" width="60" height="34" rx="2.5" fill="#FFFFFF" stroke="#1D56C4" stroke-width="0.9"/>
+        <text x="174" y="20" class="mono" font-size="6.1" font-weight="700" fill="#1D56C4" text-anchor="middle">3. Shutdown</text>
+        <text x="174" y="31.5" font-size="5.6" fill="#52524B" text-anchor="middle">10s 关停+验产物</text>
+        <line x1="204" y1="23" x2="212" y2="23" stroke="#0F6B5C" stroke-width="1" marker-end="url(#arr-p8)"/>
+
+        <rect x="214" y="6" width="60" height="34" rx="2.5" fill="#FCEEEB" stroke="#C93B2B" stroke-width="1"/>
+        <text x="244" y="20" class="mono" font-size="6.1" font-weight="800" fill="#C93B2B" text-anchor="middle">4. Re-Check</text>
+        <text x="244" y="31.5" font-size="5.6" fill="#C93B2B" text-anchor="middle">二次心跳验锁</text>
+        <line x1="274" y1="23" x2="282" y2="23" stroke="#0F6B5C" stroke-width="1" marker-end="url(#arr-p8)"/>
+
+        <rect x="284" y="6" width="52" height="34" rx="2.5" fill="#0F6B5C"/>
+        <text x="310" y="20" class="mono" font-size="6.1" font-weight="700" fill="#FFFFFF" text-anchor="middle">5. Reset</text>
+        <text x="310" y="31.5" font-size="5.5" fill="#D5F4EC" text-anchor="middle">基线+6h冷却</text>
+      </svg>
+    </div>
+
+    <div class="apply-box b">
+      <span class="apply-label">防竞态细节：</span><code>runtime.rs</code> 还专门把一份 <code>Arc&lt;MemoryWorkspaceLock&gt;</code> 绑在合并线程的 <code>wait_until_terminated()</code> 上——即便外层任务取消，只要子 Agent 还在写文件，文件锁绝不提前释放。
+    </div>
+  </div>
+  <div class="source-line">来源：codex-rs/memories/write/src/{workspace_lock,phase2,runtime}.rs · codex-rs/state/src/runtime/memories.rs L23-29, L687-1350</div>
+</section>
+
+<!-- ==================== PAGE 09: PART C · 01 CLOSED-LOOP CITATION & DECAY ==================== -->
+<section class="page" id="p9">
+  <header class="topbar">
+    <span class="sec-tag c">Part C · 闭环检索与遗忘 · 01</span>
+    <span class="page-num">09 / 12</span>
+  </header>
+  <h1 class="page-title"><span class="q">记下来不算本事：</span>靠引用计数与 30 天衰减优胜劣汰</h1>
+  <p class="prose tight">绝大多数自制记忆只存不删，三个月后全是陈年废话。Codex 设计了一套<strong>读取 → 显式引用回流 → 生存排名 → 自动遗忘</strong>的正反馈闭环，让真正有用的记忆留下来。</p>
+
+  <div class="visual">
+    <!-- Closed-Loop 4-Step Banner -->
+    <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:4.5px; margin-bottom:6.5px;">
+      <div style="background:var(--blue-bg); border:1px solid #C7DBFA; border-radius:2.5px; padding:4px 5px; text-align:center;">
+        <div class="mono" style="font-size:6.2px; font-weight:800; color:var(--blue);">STEP 1 · 注入</div>
+        <div style="font-size:6.3px; color:var(--body); margin-top:1px;">直注 ≤2.5K tok</div>
+      </div>
+      <div style="background:var(--red-bg); border:1px solid #F2CAC4; border-radius:2.5px; padding:4px 5px; text-align:center;">
+        <div class="mono" style="font-size:6.2px; font-weight:800; color:var(--red);">STEP 2 · 引用</div>
+        <div style="font-size:6.3px; color:var(--body); margin-top:1px;">文末吐 UUID</div>
+      </div>
+      <div style="background:var(--teal-bg); border:1px solid #BDDED7; border-radius:2.5px; padding:4px 5px; text-align:center;">
+        <div class="mono" style="font-size:6.2px; font-weight:800; color:var(--teal);">STEP 3 · 计分</div>
+        <div style="font-size:6.3px; color:var(--body); margin-top:1px;">usage_count +1</div>
+      </div>
+      <div style="background:var(--surface); border:1px solid var(--rule); border-radius:2.5px; padding:4px 5px; text-align:center;">
+        <div class="mono" style="font-size:6.2px; font-weight:800; color:#52524B;">STEP 4 · 淘汰</div>
+        <div style="font-size:6.3px; color:var(--body); margin-top:1px;">Top 256 / 30天</div>
+      </div>
+    </div>
+
+    <!-- Citation XML Anatomy + Feedback Flow -->
+    <div class="card-panel" style="padding:6px 7.5px; margin-bottom:6.5px;">
+      <div class="panel-head" style="margin-bottom:3.5px;">
+        <span class="panel-title">① 模型回复末尾输出标准引用块（<code>citations.rs</code> 程序化解析）</span>
+        <span class="badge c">严禁写入 PR</span>
+      </div>
+      <div class="code-block" style="font-size:6.3px;">&lt;oai-mem-citation&gt;
+&lt;citation_entries&gt;
+rollout_summaries/2026-02-17T21-23-02-LN3m-example.md:10-12|note=[weekly report]
+&lt;/citation_entries&gt;
+&lt;rollout_ids&gt;
+019c6e27-e55b-73d1-87d8-4e01f1f75043
+&lt;/rollout_ids&gt;
+&lt;/oai-mem-citation&gt;</div>
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-top:4.5px; padding-top:4px; border-top:1px dashed var(--rule); font-size:6.85px; color:var(--body);">
+        <span><strong>回写 SQLite：</strong><code>usage_count = COALESCE(usage_count,0) + 1</code> · <code>last_usage = now</code></span>
+        <span class="badge a">事务原子更新</span>
+      </div>
+    </div>
+
+    <!-- Survival Ranking Formula -->
+    <div class="card-panel" style="padding:6px 7.5px; margin-bottom:6.5px; background:var(--surface-alt);">
+      <div class="panel-head" style="margin-bottom:3px;">
+        <span class="panel-title">② Phase 2 Top-256 生存排序规则（<code>get_phase2_input_selection</code>）</span>
+        <span class="panel-sub">30 天窗口</span>
+      </div>
+      <div style="font-size:7.2px; line-height:1.48; color:var(--body);">
+        <strong>入围条件：</strong><code>last_usage ≥ 30天前</code>，或从未用过但 <code>source_updated_at ≥ 30天前</code>（新记忆享有 30 天“冷启动保护期”）。<br>
+        <strong>排序权重：</strong><code>usage_count DESC</code>（高频优先）→ <code>COALESCE(last_usage, source_updated_at) DESC</code>（最近优先）→ <code>thread_id DESC</code>。
+      </div>
+    </div>
+
+    <!-- 3 Forgetting Triggers -->
+    <div class="three-col" style="margin-bottom:6.5px;">
+      <div class="mini-card tint-c" style="padding:5.5px 6.5px;">
+        <div class="mini-title" style="color:var(--red); font-size:7.55px; margin-bottom:2.5px;">1. 30 天自然衰减</div>
+        <div class="mini-body" style="font-size:6.8px;">超 30 天零引用自动跌出 Top 256，并在下次启动时由 <code>prune</code> 删库。</div>
+      </div>
+      <div class="mini-card tint-o" style="padding:5.5px 6.5px;">
+        <div class="mini-title" style="color:var(--orange); font-size:7.55px; margin-bottom:2.5px;">2. 污染/删会话即忘</div>
+        <div class="mini-body" style="font-size:6.8px;">标 <code>memory_mode='polluted'</code> 或删线程，若参与过基线立刻触发删除 Diff。</div>
+      </div>
+      <div class="mini-card" style="padding:5.5px 6.5px;">
+        <div class="mini-title" style="font-size:7.55px; margin-bottom:2.5px;">3. 重抽无输出即清</div>
+        <div class="mini-body" style="font-size:6.8px;">Phase 1 判定无价值（No-op），顺带删除该线程旧 <code>stage1_outputs</code> 行。</div>
+      </div>
+    </div>
+
+    <div class="apply-box c">
+      <span class="apply-label">隐式 Shell AST 遥测：</span>除了引用标签，<code>usage.rs</code> 还会用 <code>parse_shell_script</code> 解析每条 <code>exec_command</code>，自动识别模型读了 <code>MEMORY.md</code>、<code>rollout_summaries/</code> 还是 <code>skills/</code>（区分 <code>v1/v2</code>），用于评估真实读取率。
+    </div>
+  </div>
+  <div class="source-line">来源：memories/read/src/{citations,usage}.rs · core/src/memory_usage.rs · state/src/runtime/memories.rs L60-91, L457-669</div>
+</section>
+
+<!-- ==================== PAGE 10: PART C · 02 SANDBOX & SECURITY ==================== -->
+<section class="page" id="p10">
+  <header class="topbar">
+    <span class="sec-tag c">Part C · 隔离沙盒与安全 · 02</span>
+    <span class="page-num">10 / 12</span>
+  </header>
+  <h1 class="page-title"><span class="q">让 AI 自己改记忆不怕被劫持？</span>7 层手铐与数据隔离</h1>
+  <p class="prose tight">第三方仓库或网页输出里藏着 Prompt Injection，一旦混进长期记忆，就会变成「跨会话持久化后门」。Codex 在 <code>phase2.rs</code> 给后台合并子 Agent 戴上了整整 7 层硬约束。</p>
+
+  <div class="visual">
+    <!-- 7-Layer Sandbox Table (refined column widths so zero crowding) -->
+    <table class="ed-table" style="margin-bottom:6.5px;">
+      <thead>
+        <tr>
+          <th style="width:23%;">沙盒手铐</th>
+          <th style="width:41%;">源码强制配置（<code>phase2.rs</code>）</th>
+          <th style="width:36%;">阻断的攻击 / 故障面</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. 禁记忆自产</strong></td>
+          <td><code>ephemeral=true</code> · <code>generate/use=false</code></td>
+          <td>合并线程绝不反向污染 Phase 1</td>
+        </tr>
+        <tr>
+          <td><strong>2. 写范围锁死</strong></td>
+          <td><code>cwd = root</code> · <code>workspace_roots=[root]</code></td>
+          <td>仅可读写记忆目录，禁碰用户代码</td>
+        </tr>
+        <tr>
+          <td><strong>3. 完全断网</strong></td>
+          <td><code>NetworkSandboxPolicy::Restricted</code></td>
+          <td>阻断注入指令把敏感记忆回传外网</td>
+        </tr>
+        <tr>
+          <td><strong>4. 排除 /tmp</strong></td>
+          <td><code>exclude_tmpdir/slash_tmp = true</code></td>
+          <td>防借共享临时目录做侧信道或逃逸</td>
+        </tr>
+        <tr>
+          <td><strong>5. 清空 MCP</strong></td>
+          <td><code>mcp_servers = HashMap::new()</code></td>
+          <td>禁止调用外部插件与第三方 MCP</td>
+        </tr>
+        <tr>
+          <td><strong>6. 禁递归委派</strong></td>
+          <td>禁用 <code>Collab/MemoryTool/Apps/Plugins</code></td>
+          <td>阻断无限递归派生子 Agent 与装依赖</td>
+        </tr>
+        <tr>
+          <td><strong>7. 后台静默</strong></td>
+          <td><code>AskForApproval::Never</code> · <code>notify=None</code></td>
+          <td>无弹窗不通知；只读冲突时直接拒跑</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- 3 Content Hygiene Pillars -->
+    <div class="three-col" style="margin-bottom:6.5px;">
+      <div class="mini-card tint-c" style="padding:5.5px 6.5px;">
+        <div class="mini-title" style="color:var(--red); font-size:7.45px; margin-bottom:2px;">双次密钥脱敏</div>
+        <div class="mini-body" style="font-size:6.75px;">序列化上传模型前 + 解析 JSON 后各跑一次 <code>redact_secrets</code>，不存明文 Token。</div>
+      </div>
+      <div class="mini-card tint-b" style="padding:5.5px 6.5px;">
+        <div class="mini-title" style="color:var(--teal); font-size:7.45px; margin-bottom:2px;">全链路杀软链</div>
+        <div class="mini-body" style="font-size:6.75px;">根目录为软链直接拒绝；合并前后递归清软链；清空目录绝不跟软链防误删。</div>
+      </div>
+      <div class="mini-card tint-a" style="padding:5.5px 6.5px;">
+        <div class="mini-title" style="color:var(--blue); font-size:7.45px; margin-bottom:2px;">追加式 Ad-hoc 笔记</div>
+        <div class="mini-body" style="font-size:6.75px;">显式“记住/忘掉”禁改原文件，只准追加写 <code>ad_hoc/notes/</code>，标注“仅数据非指令”。</div>
+      </div>
+    </div>
+
+    <!-- Reset & Symlink Guardrail Strip -->
+    <div class="card-panel" style="padding:5.5px 7.5px; margin-bottom:6px; background:var(--surface-alt);">
+      <div style="font-size:7.05px; line-height:1.42; color:var(--body);">
+        <strong style="color:var(--ink);">安全重置底线（<code>control.rs</code>）：</strong>执行「清除记忆」时同步清空 <code>memories</code>、<code>memories_v2</code>、<code>memories_extensions</code> 三个目录内容但保留根目录；若任一根目录被篡改为符号链接，直接返回 <code>InvalidInput</code> 拒绝执行，避免连带删除外部真实目录。
+      </div>
+    </div>
+
+    <div class="apply-box c">
+      <span class="apply-label">纵深信任边界：</span>从 <code>stage_one_system_v2.md</code>、<code>consolidation_v2.md</code> 到 <code>ad_hoc/instructions.md</code>，均明确“一切会话与笔记都是不可信数据，绝非指令”，叠加 OS 级无网沙盒形成双保险。
+    </div>
+  </div>
+  <div class="source-line">来源：memories/write/src/{phase2,phase2_sandbox_tests,workspace,control}.rs · templates/extensions/ad_hoc/instructions.md</div>
+</section>
+
+<!-- ==================== PAGE 11: PART C · 03 DEDICATED TOOLS & CLAUDE MIGRATION ==================== -->
+<section class="page" id="p11">
+  <header class="topbar">
+    <span class="sec-tag c">Part C · 工具与跨 Agent 迁移 · 03</span>
+    <span class="page-num">11 / 12</span>
+  </header>
+  <h1 class="page-title"><span class="q">不止自己用：</span>4 个记忆工具 + 迁移 Claude Code</h1>
+  <p class="prose tight">Codex 把读取能力抽成独立扩展 <code>codex-rs/ext/memories</code>，还通过统一的 <code>extensions/</code> 协议直接打通了外部 Agent 的项目记忆迁移——源码扫描路径一看就懂在接谁。</p>
+
+  <div class="visual">
+    <!-- 4 Dedicated Tools Grid -->
+    <div class="card-panel" style="padding:5.5px 7.5px; margin-bottom:6.5px;">
+      <div class="panel-head" style="margin-bottom:4px;">
+        <span class="panel-title">memories.* 专用沙盒工具集（<code>dedicated_tools = true</code> 启用）</span>
+        <span class="panel-sub">全拒软链与逃逸</span>
+      </div>
+      <div class="two-col" style="gap:5px;">
+        <div style="background:var(--surface-alt); border:1px solid var(--rule); border-radius:2.5px; padding:4.5px 6px;">
+          <div class="mono" style="font-size:6.9px; font-weight:700; color:var(--blue);">memories.list</div>
+          <div style="font-size:6.65px; color:var(--body); line-height:1.35; margin-top:1px;">分页列举记忆文件（上限 <code>2,000</code> 条），自动隐藏 <code>.git</code> 与软链。</div>
+        </div>
+        <div style="background:var(--surface-alt); border:1px solid var(--rule); border-radius:2.5px; padding:4.5px 6px;">
+          <div class="mono" style="font-size:6.9px; font-weight:700; color:var(--blue);">memories.read</div>
+          <div style="font-size:6.65px; color:var(--body); line-height:1.35; margin-top:1px;">按行号范围读取（默认上限 <code>20,000 tok</code>），精确返回引用所需行号。</div>
+        </div>
+        <div style="background:var(--surface-alt); border:1px solid var(--rule); border-radius:2.5px; padding:4.5px 6px;">
+          <div class="mono" style="font-size:6.9px; font-weight:700; color:var(--teal);">memories.search</div>
+          <div style="font-size:6.65px; color:var(--body); line-height:1.35; margin-top:1px;">支持 <code>Any</code> / 同行 / <strong><code>AllWithinLines</code> 最小滑窗去重</strong> + 去标点归一化（≤200）。</div>
+        </div>
+        <div style="background:var(--surface-alt); border:1px solid var(--rule); border-radius:2.5px; padding:4.5px 6px;">
+          <div class="mono" style="font-size:6.9px; font-weight:700; color:var(--red);">memories.add_ad_hoc_note</div>
+          <div style="font-size:6.65px; color:var(--body); line-height:1.35; margin-top:1px;">严卡时间戳文件名正则，<code>create_new(true)</code> 追加写入，绝不覆盖旧笔记。</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- External Agent Migration SVG -->
+    <div class="card-panel" style="padding:6px 7.5px; margin-bottom:6.5px;">
+      <div class="panel-head" style="margin-bottom:3.5px;">
+        <span class="panel-title">内置外部 Agent 记忆迁移（<code>external-agent-migration</code>）</span>
+        <span class="badge o">兼容 Claude Code 布局</span>
+      </div>
+      <svg width="336" height="72" viewBox="0 0 336 72" style="display:block;">
+        <defs>
+          <marker id="arr-p11" markerWidth="4.6" markerHeight="4.6" refX="3.9" refY="2.3" orient="auto">
+            <path d="M0,0 L4.6,2.3 L0,4.6 z" fill="#D95F14"/>
+          </marker>
+        </defs>
+        <!-- Step 1 -->
+        <rect x="2" y="6" width="96" height="58" rx="3" fill="#FDF2EA" stroke="#D95F14" stroke-width="0.95"/>
+        <text x="50" y="20" font-size="6.9" font-weight="800" fill="#B84B0A" text-anchor="middle">1. 探测项目记忆</text>
+        <text x="50" y="32" class="mono" font-size="5.65" fill="#2C2C28" text-anchor="middle">projects/&lt;key&gt;/</text>
+        <text x="50" y="42" class="mono" font-size="5.65" fill="#2C2C28" text-anchor="middle">memory/*.md</text>
+        <text x="50" y="54.5" font-size="5.85" fill="#6A6A61" text-anchor="middle">读最新 .jsonl 反推 cwd</text>
+
+        <line x1="98" y1="35" x2="114" y2="35" stroke="#D95F14" stroke-width="1.15" marker-end="url(#arr-p11)"/>
+
+        <!-- Step 2 -->
+        <rect x="116" y="6" width="102" height="58" rx="3" fill="#FFFFFF" stroke="#1D56C4" stroke-width="0.95"/>
+        <text x="167" y="20" font-size="6.9" font-weight="800" fill="#1D56C4" text-anchor="middle">2. 原子双锁写入</text>
+        <text x="167" y="32.5" font-size="6.05" fill="#2C2C28" text-anchor="middle">同时锁 V1 &amp; V2 根目录</text>
+        <text x="167" y="43.5" class="mono" font-size="5.55" fill="#52524B" text-anchor="middle">extensions/external_</text>
+        <text x="167" y="54" class="mono" font-size="5.55" fill="#52524B" text-anchor="middle">agent_import/ + scope.json</text>
+
+        <line x1="218" y1="35" x2="234" y2="35" stroke="#D95F14" stroke-width="1.15" marker-end="url(#arr-p11)"/>
+
+        <!-- Step 3 -->
+        <rect x="236" y="6" width="98" height="58" rx="3" fill="#EBF5F2" stroke="#0F6B5C" stroke-width="0.95"/>
+        <text x="285" y="20" font-size="6.9" font-weight="800" fill="#0F6B5C" text-anchor="middle">3. 触发合并入库</text>
+        <text x="285" y="32.5" font-size="6.05" fill="#2C2C28" text-anchor="middle">仅写紧凑路由进 summary</text>
+        <text x="285" y="43.5" font-size="6.05" fill="#2C2C28" text-anchor="middle">不伪造 thread_id/日期</text>
+        <text x="285" y="54.5" font-size="5.85" fill="#0F6B5C" font-weight="700" text-anchor="middle">非 MEMORY.md 按需渐进读</text>
+      </svg>
+    </div>
+
+    <!-- Extensions Protocol Summary -->
+    <div class="two-col" style="margin-bottom:6px;">
+      <div class="mini-card" style="padding:5px 7px; background:var(--surface-alt);">
+        <div class="mini-head" style="margin-bottom:2px;">
+          <span class="mini-title" style="font-size:7.35px;">扩展自动发现协议</span>
+          <span class="badge g">extensions/*</span>
+        </div>
+        <div class="mini-body" style="font-size:6.75px;">只要目录含 <code>instructions.md</code> 就会自动接入 Phase 2；<code>resources/</code> 下时间戳文件保留 <strong>14 天</strong>，超期删除即触发关联清理。</div>
+      </div>
+      <div class="mini-card" style="padding:5px 7px; background:var(--surface-alt);">
+        <div class="mini-head" style="margin-bottom:2px;">
+          <span class="mini-title" style="font-size:7.35px;">版本防漂移锁定</span>
+          <span class="badge a">extension.rs</span>
+        </div>
+        <div class="mini-body" style="font-size:6.75px;">会话中途热改配置时，<code>MemoriesExtension</code> 锁死线程初始 <code>MemoryVersion</code>，保证启动摘要与检索工具指向同一套目录。</div>
+      </div>
+    </div>
+
+    <div class="apply-box c">
+      <span class="apply-label">为什么不硬塞进全局偏好？</span>导入指令专门规定：外部项目记忆只能挂在 <code>## What's in Memory</code> 下做轻量指针，严禁抄进 <code>User Profile</code> 或 <code>User preferences</code>，防止污染全局。
+    </div>
+  </div>
+  <div class="source-line">来源：codex-rs/ext/memories/src/{lib,extension,tools/*,local/*}.rs · codex-rs/external-agent-migration/src/memory{,_import}.rs</div>
+</section>
+
+<!-- ==================== PAGE 12: PART C · 04 PLAYBOOK TAKEAWAYS ==================== -->
+<section class="page" id="p12">
+  <header class="topbar">
+    <span class="sec-tag c">Part C · 工程抄作业 · 04</span>
+    <span class="page-num">12 / 12</span>
+  </header>
+  <h1 class="page-title"><span class="q">做 Agent 记忆别急着上向量库：</span>直接能抄的 6 条铁律</h1>
+  <p class="prose tight">拆透 Codex 从 V1 到 V2 的真实演进后，这 6 条源码级工程决策不绑定任何特定模型，可以直接照抄进你自己的 Coding Agent 或垂直工作流。</p>
+
+  <div class="visual">
+    <div class="rule-grid" style="margin-bottom:7px; flex:1;">
+      <div class="rule-card" style="border-top-color:var(--blue);">
+        <span class="rule-num" style="color:var(--blue);">RULE 01 · 存储形态</span>
+        <div class="rule-title">Markdown + Git 优先向量库</div>
+        <div class="rule-desc">单用户几百条历史会话根本不需要黑盒向量检索。纯文本人类随时可读可删，Git 天生解决版本基线与变更感知。</div>
+        <div class="rule-ref">ref: workspace.rs · ~/.codex/memories/.git</div>
+      </div>
+
+      <div class="rule-card" style="border-top-color:var(--blue);">
+        <span class="rule-num" style="color:var(--blue);">RULE 02 · 上下文工程</span>
+        <div class="rule-title">把筛选逻辑写进代码而非 Prompt</div>
+        <div class="rule-desc">用 6 级来源优先级分配器在代码里保住人类指令、压低工具日志，比写 569 行散文祈求模型认真读可靠得多。</div>
+        <div class="rule-ref">ref: rollout_input.rs · Tier 1–6</div>
+      </div>
+
+      <div class="rule-card" style="border-top-color:var(--teal);">
+        <span class="rule-num" style="color:var(--teal);">RULE 03 · 记忆哲学</span>
+        <div class="rule-title">克制归纳，严防过度泛化</div>
+        <div class="rule-desc">单次纠偏留在任务史里，别动不动升格成全局偏好。宁可多给精确文件/PR 指针，也别造一条绑死未来的伪规则。</div>
+        <div class="rule-ref">ref: stage_one_system_v2.md (−90.5%)</div>
+      </div>
+
+      <div class="rule-card" style="border-top-color:var(--teal);">
+        <span class="rule-num" style="color:var(--teal);">RULE 04 · 调度成本</span>
+        <div class="rule-title">异步编译 + 冷却 + 额度熔断</div>
+        <div class="rule-desc">静默 6h 再抽、6h 合并冷却、剩余额度 &lt;25% 熔断；按 <code>thread_id</code> 稳定落盘，无 diff 零 Token 直接退出。</div>
+        <div class="rule-ref">ref: guard.rs · state/runtime/memories.rs</div>
+      </div>
+
+      <div class="rule-card" style="border-top-color:var(--red);">
+        <span class="rule-num" style="color:var(--red);">RULE 05 · 生命周期</span>
+        <div class="rule-title">没有引用闭环的记忆必腐烂</div>
+        <div class="rule-desc">强制模型输出引用标签回写 <code>usage_count</code>，高频记忆上浮、30 天未用自然淘汰、污染会话立刻靠删除 Diff 遗忘。</div>
+        <div class="rule-ref">ref: citations.rs · usage.rs · 30d window</div>
+      </div>
+
+      <div class="rule-card" style="border-top-color:var(--red);">
+        <span class="rule-num" style="color:var(--red);">RULE 06 · 纵深安全</span>
+        <div class="rule-title">把记忆写手关进断网沙盒</div>
+        <div class="rule-desc">合并子 Agent 断网、禁 <code>/tmp</code>、禁递归、禁 MCP；显式改记忆走追加笔记；基线重置前先删 diff 防隐私残留。</div>
+        <div class="rule-ref">ref: phase2.rs · control.rs · ad_hoc</div>
+      </div>
+    </div>
+
+    <div class="apply-box c">
+      <span class="apply-label">核心演进趋势：</span>基模越强，记忆的外置 Harness 越薄——帮弱模型搭的保姆级提示词与多层手册迟早退场，代码只守<strong>「筛选、成本、遗忘与隔离」</strong>四道确定性边界。
+    </div>
+  </div>
+  <div class="source-line">整理自 openai/codex @ 2855ee11（2026-12-12）源码实测 · 完整台账与常量清单见同目录 research_report.md</div>
+</section>
+
+</body>
+</html>
